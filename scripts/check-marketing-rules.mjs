@@ -32,15 +32,15 @@ const d = buildDemand([{ title: 'Electrician', location: 'Brisbane', createdAt: 
   [{ trade: 'Electrician', locations: 'Brisbane' }, { trade: 'Carpenter / Builder', locations: 'Brisbane' }, { trade: 'Carpenter / Builder', locations: 'Brisbane' }, { trade: 'Carpenter / Builder', locations: 'Gold Coast' }], Date.parse('2026-11-20'));
 assert.deepEqual(d.shortages, [{ trade: 'Electrician', openJobs: 2, stale: 1, readyToGo: 1 }]);
 assert.deepEqual(d.buildUp, [{ trade: 'Carpenter / Builder', region: 'Queensland', readyToGo: 3, openJobs: 0 }]);
-// Qualified = NZ citizen, skilled trade, and that trade has an open JobAdder job.
+// Qualified = NZ citizen whose category matches an open JobAdder job.
 const { candidateQualifier } = await import(root + 'src/lib/qualified.ts');
 assert.deepEqual(d.openTrades, ['Electrician']);
 const nz = Category => ({ 'NZ Citizenship Status': 'NZ Citizen', Category });
-const q = candidateQualifier(['Labourer'], d.openTrades);
+const q = candidateQualifier(d.openTrades);
 assert.equal(q(nz('Electrician')), true);
-assert.equal(q(nz('Plumber')), false);          // skilled trade, but no open job
-assert.equal(q(nz('Labourer')), false);
+assert.equal(q(nz('Plumber')), false);          // no open job in that trade
+assert.equal(q(nz('Labourer')), false);         // no open labouring job
 assert.equal(q({ ...nz('Electrician'), 'NZ Citizenship Status': 'Other' }), false);
-assert.equal(candidateQualifier(['Labourer'], null)(nz('Plumber')), true); // open jobs unknown: trade check skipped
+assert.equal(candidateQualifier(null)(nz('Plumber')), true); // open jobs unknown: trade check skipped
 
 console.log('all checks pass');
