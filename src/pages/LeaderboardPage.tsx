@@ -10,6 +10,7 @@ import type { LeaderboardPlacement } from '../services/jobadderLeaderboard';
 const REFRESH_MS = 15 * 60 * 1000;
 const PLACERS = DEFAULT_RECRUITMENT_SETTINGS.recruiters.map(r => r.name).filter(n => tierFor(n)?.kind === 'placer');
 const MEDALS = ['#f5c542', '#c9d1db', '#cd8a4a']; // gold, silver, bronze
+const PLACER_TARGET = 40; // yearly placements per placer
 const LEADERBOARD_START = Date.parse('2027-01-01T00:00:00+13:00'); // counting starts on 1 Jan 2027 NZ
 
 // JobAdder placements placed from `start` to now, per placer (credit: placement owner). Fall-throughs count.
@@ -95,16 +96,17 @@ export function LeaderboardPage() {
                     {r.name.split(' ')[0]}
                     {i === 0 && medal && <span className="lb-crown" aria-hidden style={{ marginLeft: '0.3em' }}>👑</span>}
                   </span>
-                  <span className="lb-num" style={{ fontSize: '1.25em', fontWeight: 800, color: i === 0 && medal ? medal : COLORS.accent, fontVariantNumeric: 'tabular-nums' }}>
-                    <CountUp to={r.placed} />
+                  <span style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                    <span className="lb-num" style={{ fontSize: '1.25em', fontWeight: 800, color: medal ?? COLORS.success }}><CountUp to={r.placed} /></span>
+                    <span style={{ color: COLORS.textMuted, fontWeight: 500, fontSize: '0.7em' }}> / {PLACER_TARGET}</span>
                   </span>
                 </div>
               ); })}
               <div style={{ ...row, borderTop: `1px solid ${COLORS.border}`, background: COLORS.bgSubtle }}>
                 <span />
                 <span style={{ fontSize: '0.7em', color: COLORS.textSecondary }}>Total {year}</span>
-                <span style={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
-                  <CountUp to={total} /><span style={{ color: COLORS.textMuted, fontWeight: 500 }}> / {annualTarget}</span>
+                <span style={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                  <span style={{ color: COLORS.success }}><CountUp to={total} /></span><span style={{ color: COLORS.textMuted, fontWeight: 500 }}> / {annualTarget}</span>
                 </span>
               </div>
             </>
