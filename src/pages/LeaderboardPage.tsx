@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRecruiterKPIs, useOverviewSettings } from '../hooks/queries';
 import { DEFAULT_PLAN_SETTINGS } from '../lib/placementPlan';
 import { tierFor } from '../lib/recruitment';
@@ -6,9 +7,17 @@ import { TimeFramePicker } from '../components/shared/TimeFramePicker';
 import { COLORS, CARD_STYLE } from '../styles/tokens';
 import type { TimeFrame } from '../types';
 
+const REFRESH_MS = 15 * 60 * 1000;
+
 /** Public placer leaderboard (no login): placements, ties broken by client interviews. */
 export function LeaderboardPage() {
   const [frame, setFrame] = useState<TimeFrame>('month');
+  const queryClient = useQueryClient();
+  // Left open on a TV: refetch placements every 15 min (the app-wide staleTime is 24 h).
+  useEffect(() => {
+    const id = setInterval(() => queryClient.invalidateQueries({ queryKey: ['recruitment'] }), REFRESH_MS);
+    return () => clearInterval(id);
+  }, [queryClient]);
   const { data, isLoading, error } = useRecruiterKPIs(frame);
   const { data: yearData } = useRecruiterKPIs('year'); // total always counts the year, whatever frame is picked
   const { data: settings } = useOverviewSettings();
