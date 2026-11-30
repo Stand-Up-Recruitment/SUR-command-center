@@ -98,7 +98,7 @@ export function LeaderboardPage() {
                   </span>
                   <span style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                     <span className="lb-num" style={{ fontSize: '1.25em', fontWeight: 800, color: medal ?? COLORS.success }}><CountUp to={r.placed} /></span>
-                    <span style={{ color: COLORS.textMuted, fontWeight: 500, fontSize: '0.7em' }}> / {PLACER_TARGET}</span>
+                    <span style={{ color: COLORS.success, fontWeight: 500, fontSize: '0.7em' }}> / {PLACER_TARGET}</span>
                   </span>
                 </div>
               ); })}
@@ -106,7 +106,7 @@ export function LeaderboardPage() {
                 <span />
                 <span style={{ fontSize: '0.7em', color: COLORS.textSecondary }}>Total {year}</span>
                 <span style={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-                  <span style={{ color: COLORS.success }}><CountUp to={total} /></span><span style={{ color: COLORS.textMuted, fontWeight: 500 }}> / {annualTarget}</span>
+                  <span style={{ color: COLORS.success }}><CountUp to={total} /></span><span style={{ color: COLORS.success, fontWeight: 500 }}> / {annualTarget}</span>
                 </span>
               </div>
             </>
