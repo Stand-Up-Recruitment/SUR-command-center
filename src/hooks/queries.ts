@@ -21,6 +21,7 @@ import { fetchJobAdderStageKPIs, hasJobAdderStageCredentials } from '../services
 import { fetchJobAging, hasOpenJobsCredentials } from '../services/jobadderJobs';
 import { fetchStageCohorts, hasStageCohortCredentials } from '../services/stageCohorts';
 import { fetchRetentionPlacements, hasRetentionCredentials } from '../services/jobadderRetention';
+import { fetchLeaderboardPlacements, hasLeaderboardCredentials } from '../services/jobadderLeaderboard';
 import { fetchFirstSubmitKPIs, hasFirstSubmitCredentials } from '../services/firstSubmit';
 import { monthWindow, nzDate, addDays } from '../lib/nzTime';
 import type { DemandSignals } from '../lib/demand';
@@ -89,6 +90,15 @@ export function useFirstSubmitKPIs() {
     queryFn: fetchFirstSubmitKPIs,
     enabled: hasFirstSubmitCredentials,
     staleTime: 10 * 60_000, // webhook pages through every submit note in JobAdder (~20s)
+  });
+}
+
+export function useLeaderboardPlacements() {
+  return useQuery({
+    queryKey: ['leaderboard-placements'],
+    queryFn: fetchLeaderboardPlacements,
+    enabled: hasLeaderboardCredentials,
+    retry: 1,
   });
 }
 

@@ -1,34 +1,34 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRetentionPlacements, useOverviewSettings } from '../hooks/queries';
+import { useLeaderboardPlacements, useOverviewSettings } from '../hooks/queries';
 import { DEFAULT_PLAN_SETTINGS } from '../lib/placementPlan';
 import { DEFAULT_RECRUITMENT_SETTINGS, firstName, tierFor } from '../lib/recruitment';
 import { timeBoundaries } from '../services/airtable';
 import { TimeFramePicker } from '../components/shared/TimeFramePicker';
 import { COLORS, CARD_STYLE } from '../styles/tokens';
-import type { RetentionPlacement, TimeFrame } from '../types';
+import type { LeaderboardPlacement } from '../services/jobadderLeaderboard';
+import type { TimeFrame } from '../types';
 
 const REFRESH_MS = 15 * 60 * 1000;
+const FRAMES: { value: TimeFrame; label: string }[] = [{ value: 'day', label: 'Daily' }, { value: 'year', label: 'Yearly' }];
 const PLACERS = DEFAULT_RECRUITMENT_SETTINGS.recruiters.map(r => r.name).filter(n => tierFor(n)?.kind === 'placer');
 
-// JobAdder placements signed (createdAt) from `start` to now, per placer (credit: createdBy). Fall-throughs count.
-// shortcut: the Retention webhook only returns placements starting from 1 Jun 2026, so the yearly total starts there.
-// Earlier 2026 placements were back-entered by HR on 6–7 Oct 2026 (createdBy/createdAt aren't the placer or signed date).
-export function placedBy(placements: RetentionPlacement[], start: number) {
-  const signed = placements.filter(p => Date.parse(p.createdAt) >= start);
-  return PLACERS.map(name => ({ name, placed: signed.filter(p => firstName(p.createdBy) === firstName(name)).length }));
+// JobAdder placements placed from `start` to now, per placer (credit: placement owner). Fall-throughs count.
+export function placedBy(placements: LeaderboardPlacement[], start: number) {
+  const placed = placements.filter(p => Date.parse(p.placedAt) >= start);
+  return PLACERS.map(name => ({ name, placed: placed.filter(p => firstName(p.owner) === firstName(name)).length }));
 }
 
 /** Public placer leaderboard (no login): JobAdder placements signed, fall-throughs included. */
 export function LeaderboardPage() {
-  const [frame, setFrame] = useState<TimeFrame>('month');
+  const [frame, setFrame] = useState<TimeFrame>('year');
   const queryClient = useQueryClient();
   // Left open on a TV: refetch placements every 15 min.
   useEffect(() => {
-    const id = setInterval(() => queryClient.invalidateQueries({ queryKey: ['retention-placements'] }), REFRESH_MS);
+    const id = setInterval(() => queryClient.invalidateQueries({ queryKey: ['leaderboard-placements'] }), REFRESH_MS);
     return () => clearInterval(id);
   }, [queryClient]);
-  const { data, isLoading, error } = useRetentionPlacements();
+  const { data, isLoading, error } = useLeaderboardPlacements();
   const { data: settings } = useOverviewSettings();
   const annualTarget = settings?.planAnnualPlacements || DEFAULT_PLAN_SETTINGS.planAnnualPlacements; // 170 unless changed on the Overview ⚙
 
@@ -43,7 +43,7 @@ export function LeaderboardPage() {
       <div style={{ maxWidth: '150vmin', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
         <header style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <h1 style={{ margin: 0, fontSize: '1.4em', fontWeight: 700 }}>Placer Leaderboard</h1>
-          <TimeFramePicker value={frame} onChange={setFrame} />
+          <TimeFramePicker value={frame} onChange={setFrame} options={FRAMES} />
         </header>
 
         <div style={{ ...CARD_STYLE, overflow: 'hidden' }}>
