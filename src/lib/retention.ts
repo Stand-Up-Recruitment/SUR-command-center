@@ -38,7 +38,7 @@ export const OWNERS: ReasonOwner[] = ['Recruiter', 'Sales', 'Rachel'];
 
 /** "Key: value" line from a note, e.g. field(text, 'Reason'). */
 function field(text: string, key: string): string | null {
-  const m = text.match(new RegExp(`^\\s*${key}\\s*:\\s*(.+)$`, 'im'));
+  const m = text.match(new RegExp(`^[ \\t]*${key}[ \\t]*:[ \\t]*(.+)$`, 'im')); // same line only: an empty value must not take the next label
   return m ? m[1].trim() : null;
 }
 
@@ -67,7 +67,7 @@ export interface PlacementFacts {
   stage: 'pre' | 'post' | null; // for drop-offs only
   dropDate: string | null;     // date the drop-off status was set
   problemDate: string | null;  // first At Risk / Dropoff Reason / drop-off status
-  reason: string | null;       // one of REASONS, null if unlabelled
+  reason: string | null;       // one of REASONS, else the note's own reason text; null if none logged
   atRisk: { date: string; by: string; issue: string } | null;
   checkIn: { date: string; risk: Risk | null; note: string } | null; // latest "Check-in" note
   feeOutcome: { outcome: string; amountLost: number } | null;
@@ -90,7 +90,7 @@ export function placementFacts(p: RetentionPlacement, today: string): PlacementF
   const reasonNotes = notesOf(p, 'Dropoff Reason');
   const firstReasonNote = reasonNotes[0] ?? null;
   const reasonText = reasonNotes.map(n => field(n.text, 'Reason')).filter(Boolean).at(-1) ?? null;
-  const reason = reasonText ? REASONS.find(r => r.match.test(reasonText))?.name ?? null : null;
+  const reason = reasonText ? REASONS.find(r => r.match.test(reasonText))?.name ?? reasonText.replace(/\.$/, '') : null;
 
   // Pre-start = never reached Contract Live before the drop-off. "Stage: Pre-start" on the
   // Dropoff Reason note corrects Contract Live that the old calendar automation set.
@@ -189,7 +189,7 @@ export interface RetentionSummary {
   checkInsOverdue: number;       // of those, more than 7 days overdue (forced amber)
   startsSoon: number;            // starting in the next 14 days
   weekBands: { label: string; count: number }[];
-  reasons: { name: string; stage: string; owner: ReasonOwner; count: number }[]; // incl. "No reason logged"
+  reasons: { name: string; stage: string; owner: ReasonOwner | null; count: number }[]; // categories, unmapped JobAdder reasons (owner null), "No reason logged"
   unlabelled: number;
   byOwner: Record<ReasonOwner, number>;
   familyShare: number;           // 0..1 of all drop-offs
@@ -305,7 +305,11 @@ export function summariseRetention(placements: RetentionPlacement[], settings: R
 
   const unlabelled = drops.filter(f => !f.reason).length;
   const reasons = [
-    ...REASONS.map(r => ({ name: r.name, stage: r.stage, owner: r.owner, count: drops.filter(f => f.reason === r.name).length })),
+    ...REASONS.map(r => ({ name: r.name, stage: r.stage, owner: r.owner as ReasonOwner | null, count: drops.filter(f => f.reason === r.name).length })),
+    // Reasons logged in JobAdder's own words that no category matches yet: listed as written, no owner.
+    ...[...new Set(drops.map(f => f.reason).filter((r): r is string => Boolean(r) && !REASONS.some(c => c.name === r)))]
+      .map(name => ({ name, stage: '', owner: null, count: drops.filter(f => f.reason === name).length }))
+      .sort((a, b) => b.count - a.count),
     { name: NO_REASON, stage: '', owner: 'Rachel' as const, count: unlabelled },
   ];
   const byOwner = Object.fromEntries(OWNERS.map(o => [o, reasons.filter(r => r.owner === o && r.name !== NO_REASON).reduce((n, r) => n + r.count, 0)])) as Record<ReasonOwner, number>;

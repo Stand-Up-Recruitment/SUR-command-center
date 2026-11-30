@@ -28,12 +28,15 @@ const data = [
   pl('2026-11-25', { live: '2026-11-25', drop: '2026-11-28' }),       // November, fell over (only 3 days in)
   pl('2026-10-01', { live: '2026-10-01', drop: '2026-11-10', fee: 'Replacement owed' }),
   pl('2027-01-12', { status: 'Flight Confirmed' }),                  // booked
+  // Reason in JobAdder's own words (webhook output form), and an empty Reason above a Stage line.
+  pl('2026-08-03', { drop: '2026-07-20', notes: [{ type: 'Dropoff Reason', text: 'Reason: Better offer.\nStage: Pre-departure', createdAt: '2026-07-20T00:00:00Z', createdBy: '' }] }),
+  pl('2026-08-04', { drop: '2026-07-21', notes: [{ type: 'Dropoff Reason', text: 'Reason: \nStage: Before flight', createdAt: '2026-07-21T00:00:00Z', createdBy: '' }] }),
 ];
 const s = summariseRetention(data, DEFAULT_RETENTION_SETTINGS, today);
 
-assert.equal(s.signed, 7);                                           // May dropped
-assert.deepEqual(s.trueRate, { rate: 66.7, fell: 2, of: 3 });        // Jun 1, Jun 15, Jul 1 finished
-assert.equal(s.pre, 1);
+assert.equal(s.signed, 9);                                           // May dropped
+assert.deepEqual(s.trueRate, { rate: 80, fell: 4, of: 5 });          // Jun 1, Jun 15, Jul 1, Aug 3, Aug 4 finished
+assert.equal(s.pre, 3);
 // November: nobody reached 4 weeks → pending, not 0%.
 const nov = s.cohorts.find(c => c.month === '2026-11')!;
 assert.deepEqual(nov.live, [null, null, null]);
@@ -48,7 +51,8 @@ assert.equal(s.replacementsOwed[0].due, '2026-12-15');
 assert.equal(s.replacementsOwed[0].fellWeek, 6);
 // Reasons + "No reason logged" = drop-offs; recruiters = signed; pipeline + drops = signed.
 assert.equal(s.reasons.reduce((n, r) => n + r.count, 0), s.fallOvers);
-assert.equal(s.reasons.find(r => r.name === NO_REASON)!.count, s.fallOvers);
+assert.deepEqual(s.reasons.find(r => r.name === 'Better offer'), { name: 'Better offer', stage: '', owner: null, count: 1 });
+assert.equal(s.reasons.find(r => r.name === NO_REASON)!.count, s.fallOvers - 1); // empty "Reason:" still counts as none
 assert.equal(s.byRecruiter.reduce((n, r) => n + r.signed, 0), s.signed);
 assert.equal(s.pipeline.reduce((n, b) => n + b.count, 0) + s.fallOvers, s.signed);
 // Check-in: Nov 20 starter in week 2 with no check-in logged is due (start date) but outside the danger zone.

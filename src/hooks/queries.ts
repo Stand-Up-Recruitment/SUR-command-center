@@ -107,7 +107,8 @@ export function useRetentionPlacements() {
     queryKey: ['retention-placements'],
     queryFn: fetchRetentionPlacements,
     enabled: hasRetentionCredentials,
-    staleTime: 10 * 60_000, // webhook reads every placement's notes from JobAdder (~25s)
+    staleTime: 10 * 60_000, // webhook reads every placement's detail and notes from JobAdder (~50s)
+    retry: 1,               // each retry is a full run against JobAdder's rate limit; don't stack them
   });
 }
 
