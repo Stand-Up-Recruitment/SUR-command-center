@@ -341,7 +341,6 @@ export async function fetchRecruiterKPIs(frame: TimeFrame = 'month'): Promise<Re
   for (const [name, stat] of recruiterMap) {
     const signed = signedCountByRecruiter.get(name) ?? 0;
     const prevSigned = prevSignedCountByRecruiter.get(name) ?? 0;
-    stat.signed = signed;
     stat.fallThroughRate     = signed > 0 ? Math.round((fallThroughCountByRecruiter.get(name) ?? 0) / signed * 100) : 0;
     stat.prevFallThroughRate = prevSigned > 0 ? Math.round((prevFallThroughCountByRecruiter.get(name) ?? 0) / prevSigned * 100) : 0;
 
