@@ -10,6 +10,8 @@ import type { LeaderboardPlacement } from '../services/jobadderLeaderboard';
 const REFRESH_MS = 15 * 60 * 1000;
 const PLACERS = DEFAULT_RECRUITMENT_SETTINGS.recruiters.map(r => r.name).filter(n => tierFor(n)?.kind === 'placer');
 const MEDALS = ['#f5c542', '#c9d1db', '#cd8a4a']; // gold, silver, bronze
+const PLACER_TARGET = 40; // yearly placements per placer
+const LEADERBOARD_START = Date.parse('2027-01-01T00:00:00+13:00'); // counting starts on 1 Jan 2027 NZ
 
 // JobAdder placements placed from `start` to now, per placer (credit: placement owner). Fall-throughs count.
 export function placedBy(placements: LeaderboardPlacement[], start: number) {
@@ -48,7 +50,7 @@ function CountUp({ to }: { to: number }) {
   return <>{n}</>;
 }
 
-/** Public placer leaderboard (no login): this year's JobAdder placements, fall-throughs included. */
+/** Public placer leaderboard (no login): this year's JobAdder placements from 2027, fall-throughs included. */
 export function LeaderboardPage() {
   const queryClient = useQueryClient();
   // Left open on a TV: refetch placements every 15 min.
@@ -60,10 +62,10 @@ export function LeaderboardPage() {
   const { data: settings } = useOverviewSettings();
   const annualTarget = settings?.planAnnualPlacements || DEFAULT_PLAN_SETTINGS.planAnnualPlacements; // 170 unless changed on the Overview ⚙
 
-  const yearStart = timeBoundaries('year').start;
+  const yearStart = Math.max(LEADERBOARD_START, timeBoundaries('year').start);
   const placers = placedBy(data ?? [], yearStart).sort((a, b) => b.placed - a.placed || a.name.localeCompare(b.name));
   const total = placers.reduce((s, r) => s + r.placed, 0);
-  const year = new Date(yearStart).getFullYear();
+  const year = new Intl.DateTimeFormat('en-NZ', { timeZone: 'Pacific/Auckland', year: 'numeric' }).format(yearStart);
 
   const row = { display: 'grid', gridTemplateColumns: '1.4em 1fr auto', alignItems: 'center', gap: '0.6em', padding: '0.35em 0.6em' };
 
@@ -83,27 +85,28 @@ export function LeaderboardPage() {
             <p style={{ padding: '0.6em', color: COLORS.textMuted, margin: 0, fontSize: '0.6em' }}>Leaderboard unavailable.</p>
           ) : (
             <>
-              {placers.map((r, i) => (
-                <div key={r.name} className={i === 0 ? 'lb-row lb-first' : 'lb-row'}
+              {placers.map((r, i) => { const medal = r.placed > 0 ? MEDALS[i] : undefined; return (
+                <div key={r.name} className={i === 0 && medal ? 'lb-row lb-first' : 'lb-row'}
                   style={{ ...row, animationDelay: `${i * 0.15}s`, borderTop: i ? `1px solid ${COLORS.borderSubtle}` : 'none' }}>
                   <span style={{
                     width: '1.3em', height: '1.3em', borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: '0.75em', fontWeight: 800,
-                    background: MEDALS[i] ?? 'transparent', color: MEDALS[i] ? '#111' : COLORS.textMuted,
+                    background: medal ?? 'transparent', color: medal ? '#111' : COLORS.textMuted,
                   }}>{i + 1}</span>
                   <span style={{ fontWeight: 700 }}>
                     {r.name.split(' ')[0]}
-                    {i === 0 && r.placed > 0 && <span className="lb-crown" aria-hidden style={{ marginLeft: '0.3em' }}>👑</span>}
+                    {i === 0 && medal && <span className="lb-crown" aria-hidden style={{ marginLeft: '0.3em' }}>👑</span>}
                   </span>
-                  <span className="lb-num" style={{ fontSize: '1.25em', fontWeight: 800, color: i === 0 ? MEDALS[0] : COLORS.accent, fontVariantNumeric: 'tabular-nums' }}>
-                    <CountUp to={r.placed} />
+                  <span style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                    <span className="lb-num" style={{ fontSize: '1.25em', fontWeight: 800, color: medal ?? COLORS.success }}><CountUp to={r.placed} /></span>
+                    <span style={{ color: COLORS.textMuted, fontWeight: 500, fontSize: '0.7em' }}> / {PLACER_TARGET}</span>
                   </span>
                 </div>
-              ))}
+              ); })}
               <div style={{ ...row, borderTop: `1px solid ${COLORS.border}`, background: COLORS.bgSubtle }}>
                 <span />
                 <span style={{ fontSize: '0.7em', color: COLORS.textSecondary }}>Total {year}</span>
-                <span style={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
-                  <CountUp to={total} /><span style={{ color: COLORS.textMuted, fontWeight: 500 }}> / {annualTarget}</span>
+                <span style={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                  <span style={{ color: COLORS.success }}><CountUp to={total} /></span><span style={{ color: COLORS.textMuted, fontWeight: 500 }}> / {annualTarget}</span>
                 </span>
               </div>
             </>
