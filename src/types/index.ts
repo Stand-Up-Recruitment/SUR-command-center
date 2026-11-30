@@ -233,7 +233,9 @@ export interface RetentionPlacement {
   jobTitle: string;
   company: { id: number | null; name: string };
   candidate: string;
-  createdBy: string;          // placing recruiter (credit rule: creator)
+  createdBy: string;          // who created the record
+  recruiter?: string;         // placement owner in JobAdder (credit rule); falls back to createdBy
+  fee?: number | null;        // JobAdder placement fee, AUD
   notes: RetentionNote[];
 }
 
