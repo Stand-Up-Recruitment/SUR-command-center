@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { LoginGate } from './components/auth/LoginGate';
 import { useAuthRole } from './components/auth/AuthContext';
@@ -13,6 +13,7 @@ import { RecruitmentPage } from './pages/RecruitmentPage';
 import { FinancePage } from './pages/FinancePage';
 import { RetentionPage } from './pages/RetentionPage';
 import { ClientsPage } from './pages/ClientsPage';
+import { LeaderboardPage } from './pages/LeaderboardPage';
 
 const IS_DEMO =
   !import.meta.env.VITE_AIRTABLE_API_KEY ||
@@ -56,6 +57,10 @@ export default function App() {
   const handleRefresh = useCallback(() => {
     window.location.reload();
   }, []);
+  const { pathname } = useLocation();
+
+  // Public, no login.
+  if (pathname === '/leaderboard') return <LeaderboardPage />;
 
   return (
     <LoginGate>
