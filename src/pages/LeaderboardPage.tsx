@@ -5,11 +5,11 @@ import { DEFAULT_PLAN_SETTINGS } from '../lib/placementPlan';
 import { tierFor } from '../lib/recruitment';
 import { TimeFramePicker } from '../components/shared/TimeFramePicker';
 import { COLORS, CARD_STYLE } from '../styles/tokens';
-import type { TimeFrame } from '../types';
+import type { RecruiterStat, TimeFrame } from '../types';
 
 const REFRESH_MS = 15 * 60 * 1000;
 
-/** Public placer leaderboard (no login): placements, ties broken by client interviews. */
+/** Public placer leaderboard (no login): contracts signed (fall-throughs included), ties broken by client interviews. */
 export function LeaderboardPage() {
   const [frame, setFrame] = useState<TimeFrame>('month');
   const queryClient = useQueryClient();
@@ -24,9 +24,10 @@ export function LeaderboardPage() {
   const annualTarget = settings?.planAnnualPlacements || DEFAULT_PLAN_SETTINGS.planAnnualPlacements; // 170 unless changed on the Overview ⚙
 
   const isPlacer = (r: { name: string }) => tierFor(r.name)?.kind === 'placer';
+  const placed = (r: RecruiterStat) => r.signed ?? 0; // contracts signed, fall-throughs included
   const placers = (data?.byRecruiter ?? [])
     .filter(isPlacer)
-    .sort((a, b) => b.placements - a.placements || b.clientInterviews - a.clientInterviews);
+    .sort((a, b) => placed(b) - placed(a) || b.clientInterviews - a.clientInterviews);
 
   const cell = { textAlign: 'right' as const, padding: '0.45em 0.7em', fontVariantNumeric: 'tabular-nums' };
 
@@ -58,7 +59,7 @@ export function LeaderboardPage() {
                   <tr key={r.name} style={{ borderTop: `1px solid ${COLORS.borderSubtle}` }}>
                     <td style={{ ...cell, textAlign: 'left', color: i === 0 ? COLORS.warning : COLORS.textMuted, fontWeight: 700 }}>{i + 1}</td>
                     <td style={{ ...cell, textAlign: 'left', fontWeight: 600 }}>{r.name.split(' ')[0]}</td>
-                    <td style={{ ...cell, color: COLORS.accent, fontWeight: 700, fontSize: '1.2em' }}>{r.placements}</td>
+                    <td style={{ ...cell, color: COLORS.accent, fontWeight: 700, fontSize: '1.2em' }}>{placed(r)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -66,7 +67,7 @@ export function LeaderboardPage() {
                 <tr style={{ borderTop: `1px solid ${COLORS.border}`, background: COLORS.bgSubtle }}>
                   <td style={{ ...cell, textAlign: 'left', fontSize: '0.7em', color: COLORS.textSecondary }} colSpan={2}>Total this year</td>
                   <td style={{ ...cell, fontWeight: 700 }}>
-                    {yearData ? yearData.byRecruiter.filter(isPlacer).reduce((s, r) => s + r.placements, 0) : '…'}
+                    {yearData ? yearData.byRecruiter.filter(isPlacer).reduce((s, r) => s + placed(r), 0) : '…'}
                     <span style={{ color: COLORS.textMuted, fontWeight: 500 }}> / {annualTarget}</span>
                   </td>
                 </tr>
