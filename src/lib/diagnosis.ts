@@ -213,31 +213,32 @@ export function diagnoseRecruitment(input: {
 
 // ─── Retention tab ────────────────────────────────────────────────────────────
 /**
- * Tone from the fall-over rate against the admin-set thresholds. Replacements owed, unlabelled
- * drop-offs and family/personal over 20% of drop-offs add amber items.
+ * Tone from the true fall-over rate (placements whose 16-week guarantee has run) against the admin-set
+ * thresholds. Replacements owed, danger-zone check-ins due and drop-offs without a reason add amber items.
  */
 export function diagnoseRetention(s: RetentionSummary, settings: RetentionSettings): Diagnosis {
   if (!s.signed) {
-    return { state: 'early', badge: 'No data', tone: 'grey', text: 'No placements have started since 1 Jun yet.', summary: 'No placements started yet', items: [] };
+    return { state: 'early', badge: 'No data', tone: 'grey', text: 'No placements with a start date from 1 Jun yet.', summary: 'No placements yet', items: [] };
   }
-  const rag = rateRag(s.fallOverRate, settings);
+  const t = s.trueRate;
+  const rag: Rag = t ? rateRag(t.rate, settings) : 'grey';
   const owed = s.replacementsOwed.length;
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const trueText = t ? `True fall-over rate ${t.rate}% (${t.fell} of ${t.of} that finished the 16 weeks)` : 'No placement has finished the 16-week guarantee yet';
   const items = flaggedFirst([
-    { rag, text: `Fall-over rate ${s.fallOverRate}% (${s.fallOvers} of ${s.signed} signed)` },
+    { rag, text: trueText },
     { rag: owed ? 'amber' as const : 'green' as const, text: `${plural(owed, 'replacement')} owed` },
-    { rag: s.unlabelled ? 'amber' as const : 'green' as const, text: `${plural(s.unlabelled, 'drop-off')} without a reason label` },
+    { rag: s.checkInsDue ? 'amber' as const : 'green' as const, text: `${plural(s.checkInsDue, 'danger-zone check-in')} due` },
+    { rag: s.unlabelled ? 'amber' as const : 'green' as const, text: `${plural(s.unlabelled, 'drop-off')} without a reason` },
     { rag: s.familyFlag ? 'amber' as const : 'green' as const, text: `Family / personal is ${Math.round(s.familyShare * 100)}% of drop-offs (over 20%)` },
   ]).map(c => ({ rag: c.rag, text: c.text }));
 
-  const leak = s.pre >= s.post
-    ? `${s.pre} of ${s.fallOvers} fall-overs are pre-start: candidates going cold before day 1 is the biggest leak.`
-    : `${s.post} of ${s.fallOvers} fall-overs happen after starting: in-guarantee losses are the biggest leak.`;
+  const early = `Early signal (last 90 days) is ${s.early.rate}%, ${s.early.fell} of ${s.early.of}, not final.`;
   return {
     ...plain(rag),
     tone: rag,
-    text: `Fall-over rate ${s.fallOverRate}% (green ${settings.greenMax}% and under, amber up to ${settings.amberMax}%). ${s.fallOvers ? leak + ' ' : ''}${plural(owed, 'replacement')} owed.`,
-    summary: `Fall-over rate ${s.fallOverRate}%, ${s.fallOvers ? (s.pre >= s.post ? `${s.pre} of ${s.fallOvers} pre-start` : `${s.post} of ${s.fallOvers} after starting`) : 'no fall-overs'}`,
+    text: `${trueText}${t ? `, target ${settings.greenMax}%` : ''}. ${early} ${plural(owed, 'replacement')} owed. ${plural(s.checkInsDue, 'person')} in the danger zone need${s.checkInsDue === 1 ? 's' : ''} a check-in.`,
+    summary: t ? `True fall-over rate ${t.rate}%, early signal ${s.early.rate}%` : `Early signal ${s.early.rate}%, no guarantee finished yet`,
     items,
   };
 }
