@@ -770,6 +770,17 @@ async function fetchNonTradeCategories(): Promise<string[]> {
   }
 }
 
+// Trades with an open JobAdder job (from the demand feed); null if the feed is down.
+async function fetchOpenTrades(): Promise<string[] | null> {
+  try {
+    const res = await fetch('/api/marketing-demand');
+    const body = res.ok ? await res.json() : null;
+    return Array.isArray(body?.openTrades) ? body.openTrades : null;
+  } catch {
+    return null;
+  }
+}
+
 // The one place every acquisition CAC is defined. Each tab reads its CAC from here.
 function acquisitionCacs(
   d: AcquisitionData,
@@ -792,18 +803,19 @@ function acquisitionCacs(
 }
 
 async function fetchAcquisitionData(): Promise<AcquisitionData> {
-  const [mainClients, salesTranscripts, candidates, callBookings, nonTrade] = await Promise.all([
+  const [mainClients, salesTranscripts, candidates, callBookings, nonTrade, openTrades] = await Promise.all([
     fetchAllFromBase<MainClientFields>(CLIENTS_BASE_ID, MAIN_CLIENT_TABLE_ID, {}, ['Signed Date', 'Company Name']),
     fetchAllFromBase<{ Created?: string }>(CLIENTS_BASE_ID, SALES_TRANSCRIPT_TABLE_ID, {}, ['Created'])
       .catch(() => [] as { Created?: string }[]),
     fetchAllFromBase<CandidateLeadFields>(CANDIDATES_BASE_ID, CANDIDATES_TABLE_ID, {}, ['NZ Citizenship Status', 'Category', 'Created']),
     fetchAllFromBase<CallBookingFields>(CLIENTS_BASE_ID, CLIENTS_TABLE_ID, {}, ['Created', 'Meeting Link', 'Call Booked', 'Booked At']),
     fetchNonTradeCategories(),
+    fetchOpenTrades(),
   ]);
   return {
     mainClients: mainClients.filter(c => c['Company Name'] !== 'Stand Up Recruitment'),
     salesTranscripts, candidates, callBookings,
-    isQualified: candidateQualifier(nonTrade),
+    isQualified: candidateQualifier(nonTrade, openTrades),
   };
 }
 

@@ -127,7 +127,7 @@ function SettingsPanel({ settings, suggested, onClose }: { settings: MarketingSe
           ))}
         </div>
 
-        <label style={label}>Categories that are NOT a skilled trade (one per line). Everything else, for an NZ citizen, counts as qualified.</label>
+        <label style={label}>Categories that are NOT a skilled trade (one per line). Everything else, for an NZ citizen, counts as qualified if the trade has an open JobAdder job.</label>
         <textarea style={{ ...input, margin: '4px 0 12px', height: 120, fontFamily: 'inherit' }} value={nonTrade} onChange={e => setNonTrade(e.target.value)} />
 
         <label style={label}>Admin password</label>
@@ -679,7 +679,7 @@ export function MarketingCard() {
         <span style={{ color: C.red, fontWeight: 600 }}>Red</span> counts under 75%, costs 20%+ over ·{' '}
         <span style={{ fontWeight: 600 }}>Grey</span> no target or no data. Until targets are set, costs compare to same day last month.<br />
         Needed by today = monthly target × days elapsed ÷ days in month (calendar days, ads run every day). Paid figures are Meta-reported.
-        Calls booked = client leads with a booked meeting, by booking date (Airtable). Qualified = NZ citizen whose category is a skilled trade (Airtable).
+        Calls booked = client leads with a booked meeting, by booking date (Airtable). Qualified = NZ citizen whose category is a skilled trade (Airtable) with an open job in JobAdder.
       </div>
 
       {showSettings && settings && <SettingsPanel settings={settings} suggested={suggestedTargets(m)} onClose={() => setShowSettings(false)} />}

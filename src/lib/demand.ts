@@ -68,6 +68,7 @@ export interface DemandSignals {
   shortages: ShortageRow[];
   buildUp: BuildUpRow[];
   openJobs: number; jobsMatched: number;
+  openTrades: string[]; // trades with at least one open JobAdder job
   readyToGo: number; readyMatched: number;
   error?: string;
 }
@@ -113,5 +114,5 @@ export function buildDemand(jobs: DemandJob[], candidates: DemandCandidate[], no
   }
   buildUp.sort((a, b) => (b.readyToGo - b.openJobs * rules.buildUpRatio) - (a.readyToGo - a.openJobs * rules.buildUpRatio));
 
-  return { shortages, buildUp, openJobs: jobs.length, jobsMatched, readyToGo: candidates.length, readyMatched };
+  return { shortages, buildUp, openTrades: [...jobsBy.keys()], openJobs: jobs.length, jobsMatched, readyToGo: candidates.length, readyMatched };
 }
