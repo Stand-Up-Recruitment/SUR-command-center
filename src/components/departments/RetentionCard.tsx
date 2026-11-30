@@ -174,6 +174,7 @@ export function RetentionCard() {
   const rateColor = (r: number) => RAG_COLOR[rateRag(r, settings)];
   const maxReason = Math.max(1, ...s.reasons.map(r => r.count));
   const maxBand = Math.max(1, ...s.weekBands.map(b => b.count));
+  const unmapped = s.reasons.filter(r => !r.owner).reduce((n, r) => n + r.count, 0);
   const owed = s.replacementsOwed;
   const t = s.trueRate;
   const lost = preStartFeesLost(s, placements);
@@ -358,9 +359,9 @@ export function RetentionCard() {
                   if (gap && !r.count) return null;
                   return (
                     <tr key={r.name}>
-                      <td style={{ ...TD, ...(gap && { color: AM }) }}>{r.name}</td><td style={TD}>{r.stage}</td><td style={TD}>{r.owner}</td>
+                      <td style={{ ...TD, ...(gap && { color: AM }) }}>{r.name}</td><td style={TD}>{r.stage}</td><td style={TD}>{r.owner ?? '—'}</td>
                       <td style={{ ...TD, ...(gap && { color: AM }) }}>{r.count || '–'}</td>
-                      <td style={TD}>{r.count > 0 && <div style={{ height: 10, borderRadius: 5, width: `${(r.count / maxReason) * 100}%`, background: gap ? AM : OWNER_COLOR[r.owner] }} />}</td>
+                      <td style={TD}>{r.count > 0 && <div style={{ height: 10, borderRadius: 5, width: `${(r.count / maxReason) * 100}%`, background: gap ? AM : r.owner ? OWNER_COLOR[r.owner] : COLORS.textMuted }} />}</td>
                     </tr>
                   );
                 })}
@@ -368,6 +369,7 @@ export function RetentionCard() {
             </table>
             <div style={{ ...NOTE, marginTop: 10 }}>
               <b>By owner:</b> {OWNERS.map(o => `${o} ${s.byOwner[o]}`).join(' · ')} · {s.fallOvers} drop-offs in total
+              {unmapped > 0 && <> · {unmapped} in JobAdder's own words, not mapped to a category or owner yet</>}
               {s.familyFlag && <span style={{ color: AM }}> | Family/personal {Math.round(s.familyShare * 100)}% — over 20% flag</span>}
             </div>
           </Card>
