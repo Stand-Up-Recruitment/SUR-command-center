@@ -48,7 +48,6 @@ export interface RecruiterStat {
   prevNoShows: number;
   placements: number;
   prevPlacements: number;
-  signed?: number;             // every contract signed this period, fall-throughs and ended ones included (leaderboard)
   fallThroughRate: number;     // % of contracts signed this period later terminated (Status='End' + Cancellation Date)
   prevFallThroughRate: number;
   // Optional — merged in from the JobAdder webhook; absent until that hook's data has
