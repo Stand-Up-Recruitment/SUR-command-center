@@ -371,7 +371,8 @@ export async function fetchRecruiterKPIs(frame: TimeFrame = 'month'): Promise<Re
     stat.sourcedPlacements = t?.placements ?? 0;
     if (tierFor(name)?.kind === 'sourcer') {
       const act = (f: 'day' | 'week' | 'month') => { const p = timeBoundaries(f); return sourcerActivity(pipeline, name, p.start, p.now); };
-      stat.sourcer = { day: act('day'), week: act('week'), month: act('month') };
+      const d = timeBoundaries('day');
+      stat.sourcer = { yesterday: sourcerActivity(pipeline, name, d.prevStart, d.prevEnd), day: act('day'), week: act('week'), month: act('month') };
     }
   }
 
