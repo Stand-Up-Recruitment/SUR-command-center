@@ -1,26 +1,25 @@
 // Retention tab maths (brief: Retention_Tab_Brief_Trung, 1 Dec 2026). Pure functions over the
 // JobAdder placements returned by the n8n Retention webhook, shared by the Retention tab, Overview and MCP.
-// One definition everywhere: placements grouped by START date (the guarantee clock), from 1 Jun 2026.
+// One definition everywhere: placements grouped by START date (the guarantee clock), from 1 Oct 2026.
 import { nzDate } from './nzTime.js';
 import type { RetentionPlacement, RetentionSettings } from '../types';
 
 export const GUARANTEE_DAYS = 112;            // 16 weeks, counted from the start date
-export const WINDOW_START = '2026-06-01';
+export const WINDOW_START = '2026-10-01';
 const DROP_OFF_STATUS_ID = 5177;              // "Placement drop off"
 const FAMILY_FLAG_SHARE = 0.2;                // family/personal above this = used as a hiding spot
-const EARLY_DAYS = 90;
+const EARLY_DAYS = 120;                       // about the 16-week guarantee (112 days)
 const DANGER_WEEKS = [3, 12] as const;
 const FORCE_AMBER_DAYS = 7;                   // check-in this many days overdue → amber
 export const STICK_WEEKS = [4, 8, 16] as const;
 export const STICK_TARGETS = [90, 85, 80] as const;
-const MIN_COMPARE = 5;                        // before/after Rachel cells stay "pending" under this
 export const SMALL_SAMPLE = 3;                // fewer placements than this = grey, too small to judge
 // shortcut: 35 days read off the mockup (fell 14 Nov → due 19 Dec); set from the ToB once Les confirms.
 export const REPLACEMENT_DAYS = 35;
 // shortcut: cadence is the brief's example (weekly weeks 1–4, then fortnightly); confirm with Rachel.
 const checkInEvery = (week: number) => (week <= 4 ? 7 : 14);
 
-export const DEFAULT_RETENTION_SETTINGS: RetentionSettings = { greenMax: 20, amberMax: 30, rachelCutoff: '2026-09-01' };
+export const DEFAULT_RETENTION_SETTINGS: RetentionSettings = { greenMax: 20, amberMax: 30 };
 
 // ─── Rachel's labels (see docs/retention/labelling-guide.md) ──────────────────
 export type ReasonOwner = 'Recruiter' | 'Sales' | 'Rachel';
@@ -143,12 +142,11 @@ const reached = (f: PlacementFacts, weeks: number, today: string) =>
 const stillWorking = (f: PlacementFacts, weeks: number) =>
   !f.dropped || daysBetween(f.p.startDate!, f.dropDate!) > weeks * 7;
 
-/** True fall-over rate: placements whose 16-week guarantee has run (start 16+ weeks ago), pre- or post-start drops. */
-export function trueFallOver(fs: PlacementFacts[], today: string): { rate: number; fell: number; of: number } | null {
-  const done = fs.filter(f => f.guaranteeEnd! <= today);
-  if (!done.length) return null;
-  const fell = done.filter(f => f.dropped).length;
-  return { rate: pct(fell, done.length), fell, of: done.length };
+/** Fall-over rate: placements on status "Placement drop off" ÷ every placement from 1 Oct (incl. booked starts), pre- or post-start. */
+export function trueFallOver(fs: PlacementFacts[]): { rate: number; fell: number; of: number } | null {
+  if (!fs.length) return null;
+  const fell = fs.filter(f => f.dropped).length;
+  return { rate: pct(fell, fs.length), fell, of: fs.length };
 }
 
 // ─── Tab summary ──────────────────────────────────────────────────────────────
@@ -158,7 +156,6 @@ export interface Cohort {
   month: string; label: string; booked: boolean; signed: number;
   started: number; pulledOut: number; notStarted: number;
   live: (number | null)[];      // % still working at 4/8/16 weeks, null = nobody reached it yet
-  afterCutoff: boolean;
 }
 export interface TrackerRow {
   placementId: number; risk: Risk | null; candidate: string; client: string; trade: string; recruiter: string;
@@ -172,14 +169,14 @@ export interface OwedRow {
 
 export interface RetentionSummary {
   today: string;
-  signed: number;                // every placement with a start date from 1 Jun, incl. future starts
+  signed: number;                // every placement with a start date from 1 Oct, incl. future starts
   fallOvers: number;
   pre: number;
   post: number;
   startedCount: number;          // started and not a pre-start drop
   notStarted: number;
   trueRate: { rate: number; fell: number; of: number } | null; // headline, drives status
-  early: { rate: number; fell: number; of: number };           // start in the last 90 days, not final
+  early: { rate: number; fell: number; of: number };           // start in the last 120 days, not final
   preRate: number;               // pre ÷ signed
   inGuaranteeRate: number;       // post ÷ started
   replacementsOwed: OwedRow[];
@@ -198,7 +195,6 @@ export interface RetentionSummary {
   byTrade: RateRow[];
   byRecruiter: RateRow[];
   cohorts: Cohort[];
-  rachel: { label: string; cells: StickCell[] }[]; // before / after the cut-off
 }
 
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 1000) / 10 : 0);
@@ -235,7 +231,7 @@ function stickCells(g: PlacementFacts[], today: string, min: number): StickCell[
   });
 }
 
-export function summariseRetention(placements: RetentionPlacement[], settings: RetentionSettings, today = nzDate(Date.now())): RetentionSummary {
+export function summariseRetention(placements: RetentionPlacement[], today = nzDate(Date.now())): RetentionSummary {
   const all = placements.filter(p => p.startDate && p.startDate >= WINDOW_START).map(p => placementFacts(p, today));
   const drops = all.filter(f => f.dropped);
   const pre = drops.filter(f => f.stage === 'pre');
@@ -330,17 +326,9 @@ export function summariseRetention(placements: RetentionPlacement[], settings: R
       pulledOut: g.filter(f => f.stage === 'pre').length,
       notStarted: g.filter(f => !f.started && !f.dropped).length,
       live: stickCells(g, today, 1).map(c => c.pct),
-      afterCutoff: month >= settings.rachelCutoff.slice(0, 7),
     };
   });
 
-  const cut = settings.rachelCutoff;
-  const monthName = (ymd: string) => MONTHS[+ymd.slice(5, 7) - 1];
-  const beforeEnd = monthName(addDaysYmd(cut, -1));
-  const rachel = [
-    { label: `Before Rachel (Jun–${beforeEnd} starts)`, cells: stickCells(all.filter(f => f.p.startDate! < cut), today, MIN_COMPARE) },
-    { label: `After Rachel (${monthName(cut)} onward starts)`, cells: stickCells(all.filter(f => f.p.startDate! >= cut), today, MIN_COMPARE) },
-  ];
 
   return {
     today,
@@ -350,7 +338,7 @@ export function summariseRetention(placements: RetentionPlacement[], settings: R
     post: post.length,
     startedCount: started.length,
     notStarted: notStarted.length,
-    trueRate: trueFallOver(all, today),
+    trueRate: trueFallOver(all),
     early: { rate: pct(recent.filter(f => f.dropped).length, recent.length), fell: recent.filter(f => f.dropped).length, of: recent.length },
     preRate: pct(pre.length, all.length),
     inGuaranteeRate: pct(post.length, started.length),
@@ -371,7 +359,6 @@ export function summariseRetention(placements: RetentionPlacement[], settings: R
       .sort((a, b) => Number(a.name === 'Other trades') - Number(b.name === 'Other trades')),
     byRecruiter: rateRows(all, f => f.owner.split(' ')[0], 1, () => 'Other'),
     cohorts,
-    rachel,
   };
 }
 

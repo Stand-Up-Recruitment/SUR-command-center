@@ -112,7 +112,7 @@ async function recruitment(f: TimeFrame) {
 async function retention() {
   const [placements, sRes] = await Promise.all([fetchRetentionPlacements(), settings<RetentionSettings>(retentionSettings)]);
   const s = { ...DEFAULT_RETENTION_SETTINGS, ...sRes };
-  const summary = summariseRetention(placements, s);
+  const summary = summariseRetention(placements);
   return { diagnosis: diagnoseRetention(summary, s), settings: s, summary };
 }
 

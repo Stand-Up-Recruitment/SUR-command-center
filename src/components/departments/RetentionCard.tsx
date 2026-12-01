@@ -9,7 +9,7 @@ import { useRetentionPlacements, useRetentionSettings, useSaveRetentionSettings,
 import { COLORS, CARD_STYLE } from '../../styles/tokens';
 import { NZ, AM, RD, RAG_COLOR, shortDate, money0 } from '../shared/monthTheme';
 import { diagnoseRetention } from '../../lib/diagnosis';
-import { summariseRetention, preStartFeesLost, rateRag, DEFAULT_RETENTION_SETTINGS, OWNERS, NO_REASON, SMALL_SAMPLE, STICK_TARGETS, type RateRow, type ReasonOwner, type StickCell } from '../../lib/retention';
+import { summariseRetention, preStartFeesLost, rateRag, DEFAULT_RETENTION_SETTINGS, OWNERS, NO_REASON, SMALL_SAMPLE, STICK_TARGETS, type RateRow, type ReasonOwner } from '../../lib/retention';
 import type { DepartmentStatus, RetentionSettings } from '../../types';
 
 const LABEL: CSSProperties = { fontSize: 11, fontWeight: 700, color: COLORS.textSecondary, textTransform: 'uppercase', letterSpacing: '0.08em' };
@@ -79,22 +79,17 @@ function Section({ title, note, children }: { title: string; note?: string; chil
   );
 }
 
-function Stick({ c, target }: { c: StickCell; target: number }) {
-  if (c.pct == null) return <span style={{ color: COLORS.textMuted }}>pending ({c.n})</span>;
-  return <><span style={{ color: stickColor(c.pct, target) }}>{Math.round(c.pct)}%</span> <span style={{ color: COLORS.textMuted }}>({c.n})</span></>;
-}
 
 function RetentionSettingsPanel({ settings, onClose }: { settings: RetentionSettings; onClose: () => void }) {
   const save = useSaveRetentionSettings();
   const [green, setGreen] = useState(String(settings.greenMax));
   const [amber, setAmber] = useState(String(settings.amberMax));
-  const [cutoff, setCutoff] = useState(settings.rachelCutoff);
   const [password, setPassword] = useState('');
   const input: CSSProperties = { background: COLORS.bgSubtle, border: `1px solid ${COLORS.border}`, borderRadius: 6, color: COLORS.textPrimary, padding: '8px 10px', fontSize: 13, width: '100%', boxSizing: 'border-box', colorScheme: 'dark' };
   const label: CSSProperties = { fontSize: 11, color: COLORS.textMuted };
   const button: CSSProperties = { fontSize: 12, padding: '6px 12px', borderRadius: 6, border: `1px solid ${COLORS.border}`, background: 'transparent', color: COLORS.textSecondary, cursor: 'pointer' };
   const submit = () => save.mutate(
-    { settings: { greenMax: Number(green), amberMax: Number(amber), rachelCutoff: cutoff }, adminPassword: password },
+    { settings: { greenMax: Number(green), amberMax: Number(amber) }, adminPassword: password },
     { onSuccess: onClose },
   );
 
@@ -113,8 +108,6 @@ function RetentionSettingsPanel({ settings, onClose }: { settings: RetentionSett
             <input style={{ ...input, margin: '4px 0 12px' }} type="number" min={0} max={100} step={0.5} value={amber} onChange={e => setAmber(e.target.value)} />
           </div>
         </div>
-        <label style={label}>Before/after Rachel cut-off (cohort marker)</label>
-        <input style={{ ...input, margin: '4px 0 12px' }} type="date" value={cutoff} onChange={e => setCutoff(e.target.value)} />
         <div><label style={label}>Admin password</label></div>
         <input style={{ ...input, margin: '4px 0 12px' }} type="password" value={password} onChange={e => setPassword(e.target.value)} />
         {save.error && <div style={{ fontSize: 11, color: COLORS.danger, marginBottom: 10 }}>{save.error.message}</div>}
@@ -167,7 +160,7 @@ export function RetentionCard() {
   if (!placements || settingsQuery.isLoading) return <RetentionSkeleton />;
 
   const settings = { ...DEFAULT_RETENTION_SETTINGS, ...settingsQuery.data };
-  const s = summariseRetention(placements, settings);
+  const s = summariseRetention(placements);
   const diagnosis = diagnoseRetention(s, settings);
   const status: DepartmentStatus =
     diagnosis.tone === 'green' ? 'on-track' : diagnosis.tone === 'amber' ? 'at-risk' : diagnosis.tone === 'red' ? 'off-track' : 'no-data';
@@ -179,7 +172,6 @@ export function RetentionCard() {
   const t = s.trueRate;
   const lost = preStartFeesLost(s, placements);
   const extraPerMonth = plan.fallOver.live ? plan.mustMake - plan.mustStick : null;
-  const cut = shortDate(settings.rachelCutoff);
 
   const actions = [
     ...owed.map(o => ({
@@ -201,7 +193,7 @@ export function RetentionCard() {
         <div>
           <h2 style={{ fontSize: 22, fontWeight: 900, color: COLORS.textPrimary, letterSpacing: '-0.5px', margin: 0 }}>Retention</h2>
           <p style={{ fontSize: 13, color: COLORS.textMuted, margin: '3px 0 0' }}>
-            Updates daily · Guarantee 16 weeks · All counts by <b>start date</b> from 1 Jun 2026 · {s.signed} signed
+            Updates daily · Guarantee 16 weeks · All counts by <b>start date</b> from 1 Oct 2026 · {s.signed} signed
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -234,9 +226,9 @@ export function RetentionCard() {
       {/* 3 · Are we on track? */}
       <Section title="Are we on track?" note={`Target ${settings.greenMax}% and under · amber to ${settings.amberMax}%`}>
         <Row cols="1.3fr 1fr 1fr 1fr 1fr">
-          <Tile big label="True fall-over rate" value={t ? `${t.rate}%` : '—'} color={t ? rateColor(t.rate) : undefined}
-            note={t ? `${t.fell} of ${t.of} placements that finished 16 weeks fell over` : 'No placement has finished 16 weeks yet'} tag="Headline · drives status" />
-          <Tile label="Early signal (90 days)" value={`${s.early.rate}%`}
+          <Tile big label="Fall-over rate" value={t ? `${t.rate}%` : '—'} color={t ? rateColor(t.rate) : undefined}
+            note={t ? `${t.fell} of ${t.of} placements since 1 Oct on Placement drop off` : 'No placements since 1 Oct yet'} tag="Headline · drives status" />
+          <Tile label="Early signal (120 days)" value={`${s.early.rate}%`}
             note={`${s.early.fell} of ${s.early.of} · not final, most still in guarantee`} tag="Watch, don't celebrate" />
           <Tile label="Pre-start pull-out" value={`${s.preRate}%`} color={rateColor(s.preRate)}
             note={`${s.pre} of ${s.signed} never reached site`} tag="Owner: Recruiters" />
@@ -247,24 +239,6 @@ export function RetentionCard() {
         </Row>
       </Section>
 
-      {/* 4 · Is Rachel's process working? */}
-      <Section title="Is Rachel's process working?" note="Same age, apples to apples · % still working">
-        <Card>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr><th style={TH} />{['At 4 weeks', 'At 8 weeks', 'At 16 weeks'].map(h => <th key={h} style={{ ...TH, textAlign: 'right' }}>{h}</th>)}</tr></thead>
-            <tbody>
-              {s.rachel.map(r => (
-                <tr key={r.label}>
-                  <td style={TD}>{r.label}</td>
-                  {r.cells.map((c, j) => <td key={j} style={{ ...TD, textAlign: 'right' }}><Stick c={c} target={STICK_TARGETS[j]} /></td>)}
-                </tr>
-              ))}
-              <tr><td style={{ ...TD, color: COLORS.textSecondary }}>Target</td>{STICK_TARGETS.map(v => <td key={v} style={{ ...TD, textAlign: 'right', color: COLORS.textSecondary }}>{v}%+</td>)}</tr>
-            </tbody>
-          </table>
-          <div style={{ ...NOTE, marginTop: 10 }}>(n) = placements that have reached that week. A cell shows "pending" until at least 5 have reached it. Cut-off {cut}.</div>
-        </Card>
-      </Section>
 
       {/* 5 · Live guarantee tracker */}
       <Section title="Live guarantee tracker" note="Rachel's daily screen · everyone signed and not yet through 16 weeks">
@@ -326,7 +300,7 @@ export function RetentionCard() {
       )}
 
       {/* 7 · Where it's breaking */}
-      <Section title="Where it's breaking" note="All placements from 1 Jun">
+      <Section title="Where it's breaking" note="All placements from 1 Oct">
         <Row cols="1fr 1fr">
           <Card title="Stage — when they fall over">
             {s.fallOvers > 0 ? (
@@ -391,9 +365,8 @@ export function RetentionCard() {
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>{['Start month', 'Signed', 'Started', 'Pulled out pre-start', 'Not started yet'].map(h => <th key={h} style={TH}>{h}</th>)}{['4 wks', '8 wks', '16 wks'].map(h => <th key={h} style={{ ...TH, textAlign: 'center' }}>{h}</th>)}</tr></thead>
             <tbody>
-              {s.cohorts.map((c, i) => {
-                const marker = c.afterCutoff && !s.cohorts[i - 1]?.afterCutoff && i > 0;
-                const cell: CSSProperties = { ...TD, ...(marker && { borderTop: `2px solid ${RD}` }), ...(c.booked && { color: COLORS.textSecondary }) };
+              {s.cohorts.map(c => {
+                const cell: CSSProperties = { ...TD, ...(c.booked && { color: COLORS.textSecondary }) };
                 return (
                   <tr key={c.month}>
                     <td style={cell}>{c.label}</td><td style={cell}>{c.signed}</td><td style={cell}>{c.started}</td><td style={cell}>{c.pulledOut}</td><td style={cell}>{c.notStarted}</td>
@@ -408,7 +381,7 @@ export function RetentionCard() {
             </tbody>
           </table>
           <div style={{ ...NOTE, marginTop: 10 }}>
-            Red line = before/after Rachel ({cut}). Not-started placements are never counted as fallen over; a cell stays "pending" until someone in that cohort has reached that week.
+            Not-started placements are never counted as fallen over; a cell stays "pending" until someone in that cohort has reached that week.
             Colours against the 90 / 85 / 80% targets.
           </div>
         </Card>
@@ -421,7 +394,7 @@ export function RetentionCard() {
             note={`${lost.count} placements that never invoiced${lost.matched < lost.count ? ` · fee in JobAdder for ${lost.matched}` : ''} · JobAdder placement fee`} />
           <Tile label="Replacement workload" value={`${owed.length} open`} color={owed.length ? AM : undefined} note="Recruiter time spent re-filling, not new fees" />
           <Tile label="Placements lost vs target" value={extraPerMonth != null ? `${extraPerMonth.toFixed(1)} / month` : '—'} color={extraPerMonth ? RD : undefined}
-            note={extraPerMonth != null ? `Extra signed placements needed to cover the ${t?.rate ?? 0}% true fall-over (${plan.mustMake} to make for ${plan.mustStick.toFixed(1)} to stick)` : 'Needs a placement past its 16 weeks'} />
+            note={extraPerMonth != null ? `Extra signed placements needed to cover the ${t?.rate ?? 0}% fall-over (${plan.mustMake} to make for ${plan.mustStick.toFixed(1)} to stick)` : 'No placements since 1 Oct yet'} />
         </Row>
       </Section>
 

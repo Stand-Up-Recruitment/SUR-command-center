@@ -2,7 +2,7 @@
 // With a webhook dump as the argument it also prints the Part 4 reconciliation on live data.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { summariseRetention, DEFAULT_RETENTION_SETTINGS, NO_REASON } from '../src/lib/retention.ts';
+import { summariseRetention, NO_REASON } from '../src/lib/retention.ts';
 import type { RetentionPlacement } from '../src/types/index.ts';
 
 const today = '2026-12-01';
@@ -20,23 +20,21 @@ const pl = (startDate: string, opts: { drop?: string; live?: string; status?: st
 });
 
 const data = [
-  pl('2026-05-20'),                                                  // before the window: dropped
-  pl('2026-06-01'),                                                  // finished 16 weeks, stuck
-  pl('2026-06-15', { live: '2026-06-15', drop: '2026-07-20' }),       // finished, fell over in week 6
-  pl('2026-07-01', { drop: '2026-06-25' }),                           // finished, pre-start pull-out
+  pl('2026-09-30', { drop: '2026-10-20' }),                           // day before the window: dropped
   pl('2026-11-20'),                                                  // November: started, under 4 weeks
   pl('2026-11-25', { live: '2026-11-25', drop: '2026-11-28' }),       // November, fell over (only 3 days in)
   pl('2026-10-01', { live: '2026-10-01', drop: '2026-11-10', fee: 'Replacement owed' }),
   pl('2027-01-12', { status: 'Flight Confirmed' }),                  // booked
   // Reason in JobAdder's own words (webhook output form), and an empty Reason above a Stage line.
-  pl('2026-08-03', { drop: '2026-07-20', notes: [{ type: 'Dropoff Reason', text: 'Reason: Better offer.\nStage: Pre-departure', createdAt: '2026-07-20T00:00:00Z', createdBy: '' }] }),
-  pl('2026-08-04', { drop: '2026-07-21', notes: [{ type: 'Dropoff Reason', text: 'Reason: \nStage: Before flight', createdAt: '2026-07-21T00:00:00Z', createdBy: '' }] }),
+  pl('2026-10-05', { drop: '2026-09-28', notes: [{ type: 'Dropoff Reason', text: 'Reason: Better offer.\nStage: Pre-departure', createdAt: '2026-09-28T00:00:00Z', createdBy: '' }] }),
+  pl('2026-10-06', { drop: '2026-09-29', notes: [{ type: 'Dropoff Reason', text: 'Reason: \nStage: Before flight', createdAt: '2026-09-29T00:00:00Z', createdBy: '' }] }),
 ];
-const s = summariseRetention(data, DEFAULT_RETENTION_SETTINGS, today);
+const s = summariseRetention(data, today);
 
-assert.equal(s.signed, 9);                                           // May dropped
-assert.deepEqual(s.trueRate, { rate: 80, fell: 4, of: 5 });          // Jun 1, Jun 15, Jul 1, Aug 3, Aug 4 finished
-assert.equal(s.pre, 3);
+assert.equal(s.signed, 6);                                           // 30 Sep dropped
+assert.deepEqual(s.trueRate, { rate: 66.7, fell: 4, of: 6 });       // every drop-off ÷ every placement from 1 Oct, incl. booked
+assert.equal(s.pre, 2);
+assert.deepEqual(s.early, { rate: 80, fell: 4, of: 5 });               // started in the last 120 days, not the booked one
 // November: nobody reached 4 weeks → pending, not 0%.
 const nov = s.cohorts.find(c => c.month === '2026-11')!;
 assert.deepEqual(nov.live, [null, null, null]);
@@ -62,7 +60,7 @@ console.log('retention checks passed');
 
 const file = process.argv[2];
 if (file) {
-  const live = summariseRetention((JSON.parse(readFileSync(file, 'utf8')) as { placements: RetentionPlacement[] }).placements, DEFAULT_RETENTION_SETTINGS);
+  const live = summariseRetention((JSON.parse(readFileSync(file, 'utf8')) as { placements: RetentionPlacement[] }).placements);
   console.log({
     signed: live.signed, trueRate: live.trueRate, early: live.early, pre: `${live.pre} (${live.preRate}%)`, post: `${live.post} of ${live.startedCount} (${live.inGuaranteeRate}%)`,
     owed: live.replacementsOwed.length, checkInsDue: live.checkInsDue, startsSoon: live.startsSoon, unlabelled: live.unlabelled,
@@ -70,6 +68,5 @@ if (file) {
     recruiterTotal: live.byRecruiter.reduce((n, r) => n + r.signed, 0), reasonTotal: live.reasons.reduce((n, r) => n + r.count, 0),
   });
   console.table(live.cohorts.map(c => ({ m: c.label, signed: c.signed, started: c.started, out: c.pulledOut, notStarted: c.notStarted, w4: c.live[0], w8: c.live[1], w16: c.live[2] })));
-  console.table(live.rachel.map(r => ({ label: r.label, ...r.cells.map(c => `${c.pct ?? 'pending'} (${c.n})`) })));
   console.table(live.pipeline);
 }
