@@ -232,7 +232,7 @@ export function OverviewPage() {
       const text = `${a.title}. ${a.detail}`;
       return { who: a.who, tag: /budget|spend|cost/i.test(text) ? 'Money' : 'Activity', text, tab: 'Marketing', path: '/marketing', when: a.level === 'FIX NOW' ? 'Today' : 'This week', stage: stageOf(text) };
     }),
-    ...(ret.data ? diagnoseRetention(summariseRetention(ret.data, { ...DEFAULT_RETENTION_SETTINGS, ...retSettings }, today), { ...DEFAULT_RETENTION_SETTINGS, ...retSettings }).items : [])
+    ...(ret.data ? diagnoseRetention(summariseRetention(ret.data, today), { ...DEFAULT_RETENTION_SETTINGS, ...retSettings }).items : [])
       .map((i): Talk => ({ who: 'Recruiters', tag: 'Retention', text: i.text, tab: 'Retention', path: '/retention', when: i.rag === 'red' ? 'Today' : 'This week', stage: 'retention' })),
     ...(s ? salesDiagnosis(s, w, salSettings?.targetPerSalesperson ?? DEFAULT_TARGET_PER_SALESPERSON).items : [])
       .map((i): Talk => ({ who: 'Les', tag: 'Sales', text: i.text, tab: 'Sales', path: '/sales', when: i.rag === 'red' ? 'Today' : 'This week' })),

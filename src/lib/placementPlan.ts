@@ -4,7 +4,7 @@
 //   breakeven / month  = avg monthly costs ÷ gross profit per placement ÷ (1 − live fall-over), rounded up
 //   projected net profit = must stick × gross profit per placement − avg monthly costs
 import type { RetentionPlacement, XeroFinanceData } from '../types';
-import { placementFacts, trueFallOver } from './retention.js';
+import { placementFacts, trueFallOver, WINDOW_START } from './retention.js';
 import { actualFeeAud, type FeeLine } from './placementFees.js';
 
 export interface PlanSettings {
@@ -24,10 +24,9 @@ const monthsBack = (ymd: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 
-/** Live fall-over rate = the Retention tab's true fall-over rate: placements whose 16-week guarantee has run that fell over.
- *  Not the 90-day early signal, which would drop the targets too early. */
+/** Live fall-over rate = the Retention tab's fall-over rate: drop-offs ÷ every placement from 1 Oct. */
 export function liveFallOver(placements: RetentionPlacement[], today: string): { rate: number; fell: number; started: number } | null {
-  const t = trueFallOver(placements.map(p => placementFacts(p, today)), today);
+  const t = trueFallOver(placements.filter(p => p.startDate && p.startDate >= WINDOW_START).map(p => placementFacts(p, today)));
   return t && { rate: t.fell / t.of, fell: t.fell, started: t.of };
 }
 

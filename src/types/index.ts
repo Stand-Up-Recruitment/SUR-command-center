@@ -242,7 +242,6 @@ export interface RetentionPlacement {
 export interface RetentionSettings {
   greenMax: number;      // fall-over rate % at or under this is green
   amberMax: number;      // at or under this is amber, else red
-  rachelCutoff: string;   // YYYY-MM-DD, before/after Rachel marker on cohorts
 }
 
 // ─── Clients (AU Client Scorecard) ────────────────────────────────────────────
