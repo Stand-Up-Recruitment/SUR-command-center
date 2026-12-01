@@ -356,3 +356,19 @@ export function shouldWeHire(
   ];
   return { hire: tests.every(t => t.pass === true), tests };
 }
+
+/**
+ * A Sourcer's activity in [from, to): screens are the Phone Interview rows they logged; bookings are
+ * candidates they screened (at any time) who got an Internal Interview row in the period, whoever logged
+ * it, since the Placer often logs the booking. Each candidate counts once.
+ */
+export function sourcerActivity(rows: SourcingRow[], name: string, from: number, to: number) {
+  const me = firstName(name);
+  const mine = (r: SourcingRow) => firstName(r.Name ?? '') === me;
+  const inPeriod = (r: SourcingRow) => { const t = Date.parse(r.Created ?? ''); return t >= from && t < to; };
+  const cand = (r: SourcingRow) => r['Candidates Email']?.[0];
+  const screens = rows.filter(r => mine(r) && r.Status === 'Phone Interview' && cand(r));
+  const screenedEver = new Set(screens.map(cand));
+  const booked = rows.filter(r => r.Status === 'Internal Interview' && inPeriod(r) && cand(r) && (mine(r) || screenedEver.has(cand(r))));
+  return { screened: new Set(screens.filter(inPeriod).map(cand)).size, booked: new Set(booked.map(cand)).size };
+}

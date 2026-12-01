@@ -19,12 +19,13 @@ const isWorkingDay = (d: Date) => {
 
 export interface WorkingDays { elapsed: number; total: number }
 
-/** Working days elapsed (today included if it's one) and in total, for the NZ week or month containing `now`. */
+/** Working days elapsed (today included if it's one) and in total, for the NZ day, week or month containing `now`. */
 export function workingDays(frame: TimeFrame, now = Date.now()): WorkingDays {
   const [y, m, d] = NZ_DATE.format(now).split('-').map(Number);
   const today = Date.UTC(y, m - 1, d);
   const dow = (new Date(today).getUTCDay() + 6) % 7; // 0 = Monday
-  const [first, last] = frame === 'week'
+  const [first, last] = frame === 'day' ? [today, today]
+    : frame === 'week'
     ? [today - dow * 86_400_000, today + (6 - dow) * 86_400_000]
     : [Date.UTC(y, m - 1, 1), Date.UTC(y, m, 0)];
   let elapsed = 0, total = 0;
