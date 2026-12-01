@@ -1,7 +1,7 @@
 // Self-check for the Recruitment v2 rules. Run: node scripts/check-recruitment.ts
 import assert from 'node:assert/strict';
 import { workingDays, neededByToday, pace } from '../src/lib/workingDays.ts';
-import { biggestBreak, todaysActions, shouldWeHire, type BoardRow } from '../src/lib/recruitment.ts';
+import { biggestBreak, todaysActions, shouldWeHire, sourcedTally, sourcerActivity, type BoardRow } from '../src/lib/recruitment.ts';
 
 // Brief example: 19 Nov 2026 (Thu, NZ) is working day 14 of 21; 14 placements → need 9 by today.
 const nov19 = Date.parse('2026-11-19T09:00:00+13:00');
@@ -51,5 +51,27 @@ const desk = (jobs: number) => ({ jobs, people: 5, empty: 0 });
 assert.equal(shouldWeHire(desk(33), { stale: 10, open: 50 }, 1).hire, true);
 assert.equal(shouldWeHire(desk(59), { stale: 45, open: 66 }, 1).hire, false);
 assert.equal(shouldWeHire(desk(33), { stale: 10, open: 50 }, null).hire, false); // missing data never says HIRE
+
+// Sourced tally: Ty's tier started 23 Nov 2026 NZ, so earlier client interviews don't count.
+const sr = (email: string, Status: string, Created: string, Name = 'Ty Example') =>
+  ({ Name, Status, Created, 'Candidates Email': [email], 'Candidate Name': [email] });
+const tally = sourcedTally([
+  sr('a', 'Phone Interview', '2026-11-20T01:00:00Z'), sr('a', 'Client-Candidate Interview', '2026-11-21T01:00:00Z'), // before start
+  sr('b', 'Phone Interview', '2026-11-22T01:00:00Z'), sr('b', 'Client-Candidate Interview', '2026-11-24T01:00:00Z'), // counts, placed
+  sr('c', 'Client-Candidate Interview', '2026-11-01T01:00:00Z', 'Ian X'), // no tier date: all-time
+], ['b']);
+assert.deepEqual(tally.get('ty'), { submissions: 1, placements: 1 });
+assert.deepEqual(tally.get('ian'), { submissions: 1, placements: 0 });
+
+// Sourcer bookings: a candidate Ty screened counts when anyone logs the Internal Interview in the period.
+const pr = (Name: string, Status: string, Created: string, c: string) => ({ Name, Status, Created, 'Candidates Email': [c] });
+const act = sourcerActivity([
+  pr('Ty', 'Phone Interview', '2026-11-27T01:00:00Z', 'f'), pr('Lionel', 'Internal Interview', '2026-12-01T01:00:00Z', 'f'), // booked via placer
+  pr('Ty', 'Phone Interview', '2026-12-01T02:00:00Z', 'g'), pr('Ty', 'Phone Interview', '2026-12-01T03:00:00Z', 'g'), // screened once
+  pr('Ian', 'Internal Interview', '2026-12-01T01:00:00Z', 'h'), // not Ty's candidate
+], 'Ty Example', Date.parse('2026-11-30T11:00:00Z'), Date.parse('2026-12-02T11:00:00Z'));
+assert.deepEqual(act, { screened: 1, booked: 1 });
+assert.deepEqual(workingDays('day', Date.parse('2026-12-02T09:00:00+13:00')), { elapsed: 1, total: 1 });
+assert.deepEqual(workingDays('day', Date.parse('2026-12-05T09:00:00+13:00')), { elapsed: 0, total: 0 }); // Saturday
 
 console.log('recruitment v2 checks passed');

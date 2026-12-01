@@ -18,13 +18,14 @@ export interface TierInfo {
   kind: 'sourcer' | 'placer';
   kicker: number; // NZD per placement
   next?: { tier: string; submissions?: number; placements: number };
+  since?: string; // tier start (ISO); sourced tally only counts client interviews from here on
 }
 const TIERS: Record<string, TierInfo> = {
   ian:    { tier: 'Senior Placer', kind: 'placer', kicker: 800 },
   ayn:    { tier: 'Senior Placer', kind: 'placer', kicker: 0 },
   lionel: { tier: 'Intermediate Placer 1', kind: 'placer', kicker: 400, next: { tier: 'Senior Placer', placements: 9 } },
   amir:   { tier: 'Team Lead (in training)', kind: 'placer', kicker: 800 },
-  ty:     { tier: 'Sourcer 1', kind: 'sourcer', kicker: 0, next: { tier: 'Sourcer 2', submissions: 10, placements: 1 } },
+  ty:     { tier: 'Sourcer 1', kind: 'sourcer', kicker: 0, next: { tier: 'Sourcer 2', submissions: 10, placements: 1 }, since: '2026-11-23T00:00:00+13:00' },
 };
 export const tierFor = (name: string): TierInfo | undefined => TIERS[firstName(name)];
 
@@ -161,7 +162,7 @@ const normName = (n: string) => n.trim().toLowerCase().replace(/\s+/g, ' ');
  * earliest row sourced them; it's a sourced submission once the candidate has a Client-Candidate
  * Interview row, and a sourced placement once they have a signed contract (matched by candidate
  * name; fall-overs still count). Bot-booked candidates are logged under the bot, so they don't count.
- * shortcut: counts are all-time, not since the last tier change; add tier dates when someone moves up.
+ * With a tier `since` date, only candidates whose first client interview is on/after it count.
  */
 export function sourcedTally(rows: SourcingRow[], placedCandidateNames: string[]) {
   const byCandidate = new Map<string, SourcingRow[]>();
@@ -176,6 +177,9 @@ export function sourcedTally(rows: SourcingRow[], placedCandidateNames: string[]
   for (const cRows of byCandidate.values()) {
     if (!cRows.some(r => r.Status === 'Client-Candidate Interview')) continue;
     const first = cRows.reduce((a, b) => (Date.parse(b.Created!) < Date.parse(a.Created!) ? b : a));
+    const since = tierFor(first.Name!)?.since;
+    const submittedAt = Math.min(...cRows.filter(r => r.Status === 'Client-Candidate Interview').map(r => Date.parse(r.Created!)));
+    if (since && submittedAt < Date.parse(since)) continue;
     const t = out.get(firstName(first.Name!)) ?? { submissions: 0, placements: 0 };
     t.submissions++;
     if (cRows.some(r => r['Candidate Name']?.some(n => placed.has(normName(n))))) t.placements++;
@@ -351,4 +355,20 @@ export function shouldWeHire(
     },
   ];
   return { hire: tests.every(t => t.pass === true), tests };
+}
+
+/**
+ * A Sourcer's activity in [from, to): screens are the Phone Interview rows they logged; bookings are
+ * candidates they screened (at any time) who got an Internal Interview row in the period, whoever logged
+ * it, since the Placer often logs the booking. Each candidate counts once.
+ */
+export function sourcerActivity(rows: SourcingRow[], name: string, from: number, to: number) {
+  const me = firstName(name);
+  const mine = (r: SourcingRow) => firstName(r.Name ?? '') === me;
+  const inPeriod = (r: SourcingRow) => { const t = Date.parse(r.Created ?? ''); return t >= from && t < to; };
+  const cand = (r: SourcingRow) => r['Candidates Email']?.[0];
+  const screens = rows.filter(r => mine(r) && r.Status === 'Phone Interview' && cand(r));
+  const screenedEver = new Set(screens.map(cand));
+  const booked = rows.filter(r => r.Status === 'Internal Interview' && inPeriod(r) && cand(r) && (mine(r) || screenedEver.has(cand(r))));
+  return { screened: new Set(screens.filter(inPeriod).map(cand)).size, booked: new Set(booked.map(cand)).size };
 }

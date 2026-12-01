@@ -26,7 +26,7 @@ import { toMs, trailingDays, last12Months, nzDate, type MonthWindow, type DayRan
 import { env } from '../lib/env.js';
 import { candidateQualifier, DEFAULT_NON_TRADE_CATEGORIES } from '../lib/qualified.js';
 import { tradeOf } from '../lib/demand.js';
-import { isNonRecruiter, sourcedTally, firstName } from '../lib/recruitment.js';
+import { isNonRecruiter, sourcedTally, sourcerActivity, tierFor, firstName } from '../lib/recruitment.js';
 import { companyKey } from '../lib/companyKey.js';
 import type { PlacementFee } from '../lib/placementPlan.js';
 import { actualFeeAud, type FeeLine } from '../lib/placementFees.js';
@@ -338,6 +338,9 @@ export async function fetchRecruiterKPIs(frame: TimeFrame = 'month'): Promise<Re
     if (isFallThrough(f)) prevFallThroughCountByRecruiter.set(name, (prevFallThroughCountByRecruiter.get(name) ?? 0) + 1);
   }
 
+  // Sourcers show today/week/month even when the selected period has no rows for them.
+  for (const f of pipeline) if (f.Name && tierFor(f.Name)?.kind === 'sourcer') getOrCreate(f.Name.trim());
+
   for (const [name, stat] of recruiterMap) {
     const signed = signedCountByRecruiter.get(name) ?? 0;
     const prevSigned = prevSignedCountByRecruiter.get(name) ?? 0;
@@ -367,6 +370,10 @@ export async function fetchRecruiterKPIs(frame: TimeFrame = 'month'): Promise<Re
     const t = sourced.get(firstName(name));
     stat.sourcedSubmissions = t?.submissions ?? 0;
     stat.sourcedPlacements = t?.placements ?? 0;
+    if (tierFor(name)?.kind === 'sourcer') {
+      const act = (f: 'day' | 'week' | 'month') => { const p = timeBoundaries(f); return sourcerActivity(pipeline, name, p.start, p.now); };
+      stat.sourcer = { day: act('day'), week: act('week'), month: act('month') };
+    }
   }
 
   const byRecruiter = Array.from(recruiterMap.values()).sort((a, b) => a.name.localeCompare(b.name));
