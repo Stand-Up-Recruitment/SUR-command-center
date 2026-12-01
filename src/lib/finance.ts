@@ -4,7 +4,18 @@ import { addDays, type MonthWindow } from './nzTime.js';
 import { isTooEarly } from './rag.js';
 import { diagnoseFinance, type Diagnosis } from './diagnosis.js';
 
-/** Available cash = 00 - Business OPS + 50 - PROFIT only. GST/TAX belongs to IRD and EMP ENT / EMP00 hold staff entitlements. */
+// Recruiters spend 60% of their time finding and placing candidates.
+export const RECRUITER_ACQUISITION_SHARE = 0.6;
+
+/** Gross margin % for LTGP. LTGP already deducts candidate CAC per placement (candidate ads, job
+ *  boards, 60% of recruiter pay), so those costs are added back out of AUS COGS to avoid counting them twice. */
+export function ltgpMarginPct(d: XeroFinanceData | undefined): number | undefined {
+  if (!d || !(d.ausRevenue > 0)) return undefined;
+  const candidateCogs = (d.ausCandidateAdsCogs ?? 0) + (d.ausRecruiterPayCogs ?? 0) * RECRUITER_ACQUISITION_SHARE;
+  return ((d.ausGrossProfit + candidateCogs) / d.ausRevenue) * 100;
+}
+
+/** Available cash =00 - Business OPS + 50 - PROFIT only. GST/TAX belongs to IRD and EMP ENT / EMP00 hold staff entitlements. */
 export function availableCash(bankAccounts: XeroFinanceData['bankAccounts']): number | null {
   if (!bankAccounts) return null;
   return bankAccounts

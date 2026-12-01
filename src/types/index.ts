@@ -362,6 +362,8 @@ export interface XeroFinanceData {
   ausTotalCosts: number;
   ausGrossProfit: number;
   ausRecruiterBonuses?: number; // "Salaries - Commissions" from Xero, reclassified as AUS COGS
+  ausCandidateAdsCogs?: number; // Advertising - Candidate Attraction + Job Board Advertising, inside ausTotalCogs
+  ausRecruiterPayCogs?: number; // Salaries/KiwiSaver/ACC - Recruiters, inside ausTotalCogs
   advertising: number;
   ausAdvertising?: number;
   nzAdvertising?: number;
