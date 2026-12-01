@@ -26,7 +26,7 @@ import { monthWindow, currentMonthKey, nzDate } from '../src/lib/nzTime.js';
 import { hiringTrigger, teamRecruiters, recruitmentPace, DEFAULT_RECRUITMENT_SETTINGS } from '../src/lib/recruitment.js';
 import { summariseRetention, DEFAULT_RETENTION_SETTINGS } from '../src/lib/retention.js';
 import { diagnoseRetention, diagnoseRecruitment, type Diagnosis } from '../src/lib/diagnosis.js';
-import { financeSummary } from '../src/lib/finance.js';
+import { financeSummary, ltgpMarginPct } from '../src/lib/finance.js';
 import {
   DEFAULT_PLAN_SETTINGS, placementPlan, liveFallOver, grossProfitPerPlacement, avgMonthlyCosts, planYearToDate,
 } from '../src/lib/placementPlan.js';
@@ -124,8 +124,7 @@ async function finance(full: boolean) {
   const summary = financeSummary(data, monthWindow(currentMonthKey()), { ...rec.pace, mustMake: p.mustMake, breakeven: p.breakeven });
   if (!full) return { diagnosis: summary.diagnosis, summary, placementPlan: p };
   // Same inputs the Finance tab passes to its LTGP:CAC row.
-  const grossMarginPct = data.ausRevenue > 0 ? (data.ausGrossProfit / data.ausRevenue) * 100 : undefined;
-  const cac = await soft(fetchCacKPIs(grossMarginPct, data.jobBoardAdvertising90d, data.prevJobBoardAdvertising90d, data.audNzdMonthlyRates, data.opex90d, data.prevOpex90d, data.placementFeeLines));
+  const cac = await soft(fetchCacKPIs(ltgpMarginPct(data), data.jobBoardAdvertising90d, data.prevJobBoardAdvertising90d, data.audNzdMonthlyRates, data.opex90d, data.prevOpex90d, data.placementFeeLines));
   // Per placement, like per placed client: candidate cost is a product cost (off the profit), client cost is the CAC.
   const candCac = 'candidateCacLoaded' in cac ? cac.candidateCacLoaded : null;
   const clientCacPerPlacement = 'placementCacLoaded' in cac && cac.placementCacLoaded != null && candCac != null ? cac.placementCacLoaded - candCac : null;

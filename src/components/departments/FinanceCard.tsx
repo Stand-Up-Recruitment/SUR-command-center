@@ -4,7 +4,7 @@ import {
   useXeroFinanceData, useScheduledInvoices, useCacKPIs, usePlacementPlan, useRecruiterKPIs, useJobAging, useRecruitmentSettings, useClientInvoices,
 } from '../../hooks/queries';
 import { AUD_TO_NZD_APPROX, timeBoundaries } from '../../services/airtable';
-import { availableCash as availableCashOf, financeSummary, forecastWeeklyOutflow, OUTFLOW_BUFFER, type FinanceSummary } from '../../lib/finance';
+import { availableCash as availableCashOf, financeSummary, forecastWeeklyOutflow, ltgpMarginPct, OUTFLOW_BUFFER, type FinanceSummary } from '../../lib/finance';
 import { monthWindow, currentMonthKey, recentMonthKeys, addDays, type MonthWindow } from '../../lib/nzTime';
 import { recruitmentPace, teamRecruiters, DEFAULT_RECRUITMENT_SETTINGS } from '../../lib/recruitment';
 import { avgDaysLateByClient } from '../../lib/clientScorecard';
@@ -561,8 +561,7 @@ export function FinanceCard() {
   const totalOpex        = data?.ausTotalCosts ?? 0;
   const netProfit         = data?.ausNetProfit ?? data?.ausGrossProfit ?? 0;
 
-  const grossMarginPct = totalRevenue > 0 ? (totalGrossProfit / totalRevenue) * 100 : undefined;
-  const { data: cac } = useCacKPIs(grossMarginPct, data?.jobBoardAdvertising90d, data?.prevJobBoardAdvertising90d, data?.audNzdMonthlyRates, data?.opex90d, data?.prevOpex90d, data?.placementFeeLines);
+  const { data: cac } = useCacKPIs(ltgpMarginPct(data), data?.jobBoardAdvertising90d, data?.prevJobBoardAdvertising90d, data?.audNzdMonthlyRates, data?.opex90d, data?.prevOpex90d, data?.placementFeeLines);
 
   if (!data) return <FinanceSkeleton />;
 

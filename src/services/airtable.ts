@@ -30,6 +30,7 @@ import { isNonRecruiter, sourcedTally, sourcerActivity, tierFor, firstName } fro
 import { companyKey } from '../lib/companyKey.js';
 import type { PlacementFee } from '../lib/placementPlan.js';
 import { actualFeeAud, type FeeLine } from '../lib/placementFees.js';
+import { RECRUITER_ACQUISITION_SHARE } from '../lib/finance.js';
 
 const API_KEY = env.VITE_AIRTABLE_API_KEY as string;
 const CLIENTS_BASE_ID = env.VITE_AIRTABLE_CLIENTS_BASE_ID as string;
@@ -44,8 +45,6 @@ const SALES_TIME_COST_PER_CALL = 0.25 * 72; // 15 min @ $72/hr
 // Finance's CAC tiles and LTGP:CAC use the last 30 days (vs the prior 30). Other tabs' CAC stays on CAC_WINDOW_DAYS.
 const FINANCE_CAC_DAYS = 30;
 const SALES_COST_WINDOW = 28 * 40 * 0.6 * (FINANCE_CAC_DAYS / 7);
-// Recruiters spend 60% of their time finding and placing candidates.
-const RECRUITER_ACQUISITION_SHARE = 0.6;
 /** Trailing internal Opex from Xero (n8n Finance webhook), NZD, 100% AUS. Named 90d, but n8n sends FINANCE_CAC_DAYS (30). */
 // Only acquisition salaries count: SALES_COST_WINDOW on the client side, 60% of the named recruiters' pay
 // (Xero Payroll pay slips, excl. commission) on the candidate side. Other staff, on-costs and overhead are left out.
