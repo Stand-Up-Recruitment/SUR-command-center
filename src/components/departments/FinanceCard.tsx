@@ -282,9 +282,8 @@ function PLSummarySection({ w, totalRevenue, totalGrossProfit, totalOpex, netPro
   plan: PlacementPlan;
 }) {
   const grossMarginPct = totalRevenue > 0 ? (totalGrossProfit / totalRevenue) * 100 : 0;
-  // LTGP:CAC per paying client (a client with at least one placement). Prior 30 days: same LTGP, prior 30 days' client CAC.
-  const prevCostPerPayingClient = cac?.prevClientCacLoaded && cac.placementRate > 0 ? cac.prevClientCacLoaded / cac.placementRate : null;
-  const prevLtgpToCac = cac?.hasPrevPeriod && cac.ltgp != null && prevCostPerPayingClient ? cac.ltgp / prevCostPerPayingClient : null;
+  // LTGP:CAC per paying client (a client with at least one paid placement). Prior: the same group ending 30 days earlier.
+  const prevLtgpToCac = cac?.prevLtgpToCac ?? null;
   const fmtRatio = (r: number | null | undefined) => (r != null ? `${r.toFixed(1)}:1` : '—');
   const netMarginPct = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
 
@@ -350,7 +349,7 @@ function PLSummarySection({ w, totalRevenue, totalGrossProfit, totalOpex, netPro
         <Tile label="LTGP:CAC" chip={null}>
           <Big value={fmtRatio(cac?.ltgpToCac)} color={cac?.ltgpToCac != null && prevLtgpToCac != null ? (cac.ltgpToCac >= prevLtgpToCac ? NZ : RD) : PU} size={40} unit="per paying client" />
           {prevLtgpToCac != null && <TextLine muted>Prior 30 days {fmtRatio(prevLtgpToCac)}</TextLine>}
-          <TextLine muted>LTGP {cac?.ltgp != null ? fmtNZD(cac.ltgp) : '—'} (average per paying client, after candidate costs) ÷ client CAC per paying client {cac?.costPerPlacedClient != null ? fmtNZD(cac.costPerPlacedClient) : '—'} (client CAC {cac?.clientCacLoaded != null ? fmtNZD(cac.clientCacLoaded) : '—'} ÷ {cac ? `${Math.round(cac.placementRate * 100)}%` : '—'} of signed clients paying)</TextLine>
+          <TextLine muted>Clients signed 1 Apr – {cac?.cohortEnd ?? '—'}: {cac ? `${cac.placedClientCount} of ${cac.cohortSize}` : '—'} paying. LTGP {cac?.ltgp != null ? fmtNZD(cac.ltgp) : '—'} (average fees per paying client × {cac ? `${cac.grossMarginPct.toFixed(1)}%` : '—'} AUS gross margin; free replacements left out) ÷ CAC per paying client {cac?.costPerPlacedClient != null ? fmtNZD(cac.costPerPlacedClient) : '—'} (client Meta + Les’s sales time for the same clients {cac ? fmtNZD(cac.cohortAcquisitionCost) : '—'} ÷ {cac?.placedClientCount ?? '—'} paying)</TextLine>
         </Tile>
         {([
           ['CLIENT CAC · LAST 30 DAYS', 'per signed client', cac?.clientCacLoaded, cac?.prevClientCacLoaded, 'Client Meta spend + Les’s sales time ($28/hr, 60%) ÷ ToBs signed'],

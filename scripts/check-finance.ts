@@ -5,12 +5,7 @@ import type { XeroFinanceData } from '../src/types/index.ts';
 
 const d = (f: Partial<XeroFinanceData>) => f as XeroFinanceData;
 
-// Candidate ads + job boards and 60% of recruiter pay are added back,
-// because LTGP deducts them per placement as candidate CAC.
-const fy = d({ ausRevenue: 1000, ausGrossProfit: 700, ausCandidateAdsCogs: 100, ausRecruiterPayCogs: 100 });
-assert.equal(ltgpMarginPct(fy), 86); // (700 + 100 + 100 * 0.6) / 1000
-
-// Older webhook payload without the new fields: plain AUS gross margin.
+// AUS gross profit ÷ AUS revenue: every AUS Cost of Sales account comes off once, in the margin.
 assert.equal(ltgpMarginPct(d({ ausRevenue: 1000, ausGrossProfit: 700 })), 70);
 
 // No revenue or no data: no margin, rather than 0% or Infinity.

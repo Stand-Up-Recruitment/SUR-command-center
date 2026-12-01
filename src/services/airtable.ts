@@ -44,7 +44,8 @@ const SALES_TIME_COST_PER_CALL = 0.25 * 72; // 15 min @ $72/hr
 // Les's selling time at a salesperson's replacement cost, not the owner's own pay: $28/hr × 40 hr/wk × 60% on sales.
 // Finance's CAC tiles and LTGP:CAC use the last 30 days (vs the prior 30). Other tabs' CAC stays on CAC_WINDOW_DAYS.
 const FINANCE_CAC_DAYS = 30;
-const SALES_COST_WINDOW = 28 * 40 * 0.6 * (FINANCE_CAC_DAYS / 7);
+const SALES_COST_PER_WEEK = 28 * 40 * 0.6;
+const SALES_COST_WINDOW = SALES_COST_PER_WEEK * (FINANCE_CAC_DAYS / 7);
 /** Trailing internal Opex from Xero (n8n Finance webhook), NZD, 100% AUS. Named 90d, but n8n sends FINANCE_CAC_DAYS (30). */
 // Only acquisition salaries count: SALES_COST_WINDOW on the client side, 60% of the named recruiters' pay
 // (Xero Payroll pay slips, excl. commission) on the candidate side. Other staff, on-costs and overhead are left out.
@@ -701,6 +702,7 @@ type PlacementCacFields = {
   'Company ID'?: string[]; // linked Main Client record ID(s)
   'Candidate Name'?: string;
   'Company Name'?: string[]; // lookup
+  Replacement?: string; // name of the placement this one replaces
 };
 
 // Calculation Rules 4.3: placements created in the window with a signed
@@ -895,47 +897,53 @@ export async function fetchCacKPIs(
   const cacPerQualifiedCandidateDeltaPct = hasPrevPeriod ? pctChange(cacPerQualifiedCandidate, prevCacPerQualifiedCandidate) : null;
 
   // ── LTGP / LTGP:CAC ──────────────────────────────────────────────────────────
-  // Cohort clients are joined to their placements via Placements' "Company ID"
-  // linked-record field (confirmed against the live Airtable schema).
+  // One group of clients for both sides: signed 1 Apr → cohortEnd. Cohort clients are joined to
+  // their placements via Placements' "Company ID" linked-record field.
   const cohortStart = new Date('2026-04-01').getTime();
-  const cohortEnd = now - CAC_WINDOW_DAYS * 86_400_000;
-  const cohortClients = allMainClients.filter(c => isInPeriod(c.fields['Signed Date'], cohortStart, cohortEnd));
-
-  const placementsByClientId = new Map<string, PlacementCacFields[]>();
+  const placementsByClientId = new Map<string, { p: PlacementCacFields; feeNZD: number }[]>();
   for (const p of allPlacements) {
     if (!isPlacementCountedForLtgp(p)) continue;
+    // What Xero actually charged, else the agreed fee. No Xero line means a free replacement
+    // or a finished placement never billed: not a paid placement.
+    const fee = actualFeeAud({ candidate: p['Candidate Name'] ?? '', company: p['Company Name']?.[0] ?? '', status: p.Status ?? '', agreedFee: p['Total Amount'] ?? 0 }, placementFeeLines);
+    if (fee == null && (p.Replacement?.trim() || ['Completed', 'End'].includes(p.Status ?? ''))) continue;
+    // Calculation Rules 3.2 step 4: monthly average AUD→NZD rate for the month the candidate started.
+    const rate = audNzdMonthlyRates[(p['Candidate Start Date'] ?? '').slice(0, 7)] ?? AUD_TO_NZD_APPROX;
+    const feeNZD = (fee ?? p['Total Amount'] ?? 0) * rate;
     for (const clientId of p['Company ID'] ?? []) {
       if (!placementsByClientId.has(clientId)) placementsByClientId.set(clientId, []);
-      placementsByClientId.get(clientId)!.push(p);
+      placementsByClientId.get(clientId)!.push({ p, feeNZD });
     }
   }
 
-  // LTGP = average gross profit per placed client, minus the candidate cost of each of its placements.
-  // Candidate sourcing is a delivery cost, so CAC here is the client side only. null without payroll data.
-  const candidateCost = curLoaded.candidate;
-  const placedClientGrossProfits: number[] = [];
-  for (const client of cohortClients) {
-    const linked = placementsByClientId.get(client.id);
-    if (!linked || linked.length === 0) continue;
-    // Calculation Rules 3.2 step 4: monthly average AUD→NZD rate for the month
-    // the candidate started, falling back to the flat rate if that month is missing.
-    const feesNZD = linked.reduce((sum, p) => {
-      const rate = audNzdMonthlyRates[(p['Candidate Start Date'] ?? '').slice(0, 7)] ?? AUD_TO_NZD_APPROX;
-      // What was actually charged (Xero), else the agreed fee.
-      const fee = actualFeeAud({ candidate: p['Candidate Name'] ?? '', company: p['Company Name']?.[0] ?? '', status: p.Status ?? '', agreedFee: p['Total Amount'] ?? 0 }, placementFeeLines);
-      return sum + (fee ?? p['Total Amount'] ?? 0) * rate;
-    }, 0);
-    placedClientGrossProfits.push(feesNZD * (grossMarginPct / 100) - (candidateCost ?? 0) * linked.length);
-  }
-
-  const cohortSize = cohortClients.length;
-  const placedClientCount = placedClientGrossProfits.length;
-  const ltgp = candidateCost != null && placedClientCount > 0
-    ? placedClientGrossProfits.reduce((a, b) => a + b, 0) / placedClientCount
-    : null;
+  // LTGP = average fees × AUS gross margin per paying client (every AUS Cost of Sales account comes off in the margin).
+  // CAC per paying client = what it cost to win this same group (client Meta + Les's sales time) ÷ its paying clients.
+  const unitEconomics = (end: number, metaClientSpend: number) => {
+    const cohort = allMainClients.filter(c => isInPeriod(c.fields['Signed Date'], cohortStart, end));
+    const paying = cohort.map(c => placementsByClientId.get(c.id)).filter(l => l?.length) as { feeNZD: number }[][];
+    const ltgp = paying.length
+      ? paying.reduce((s, l) => s + l.reduce((a, x) => a + x.feeNZD, 0), 0) * (grossMarginPct / 100) / paying.length
+      : null;
+    const acquisitionCost = metaClientSpend + SALES_COST_PER_WEEK * ((end - cohortStart) / (7 * 86_400_000));
+    const costPerPlacedClient = paying.length ? acquisitionCost / paying.length : null;
+    return { cohort, paying, ltgp, acquisitionCost, costPerPlacedClient, ltgpToCac: ltgp != null && costPerPlacedClient ? ltgp / costPerPlacedClient : null };
+  };
+  const cohortEnd = now - CAC_WINDOW_DAYS * 86_400_000;
+  const prevCohortEnd = cohortEnd - FINANCE_CAC_DAYS * 86_400_000;
+  const since = nzDate(cohortStart);
+  const [cohortMeta, prevCohortMeta] = await Promise.all([
+    fetchMetaSpendRange({ since, until: nzDate(cohortEnd) }).catch(() => null),
+    fetchMetaSpendRange({ since, until: nzDate(prevCohortEnd) }).catch(() => null),
+  ]);
+  // No Meta data → no ratio, rather than a CAC without its ad spend.
+  const ue = unitEconomics(cohortEnd, cohortMeta?.clientSpend ?? 0);
+  const prevUe = prevCohortMeta ? unitEconomics(prevCohortEnd, prevCohortMeta.clientSpend) : null;
+  const ltgp = ue.ltgp;
+  const cohortSize = ue.cohort.length;
+  const placedClientCount = ue.paying.length;
   const placementRate = cohortSize > 0 ? placedClientCount / cohortSize : 0;
-  const costPerPlacedClient = placementRate > 0 && curLoaded.client > 0 ? curLoaded.client / placementRate : null;
-  const ltgpToCac = ltgp != null && costPerPlacedClient ? ltgp / costPerPlacedClient : null;
+  const costPerPlacedClient = cohortMeta ? ue.costPerPlacedClient : null;
+  const ltgpToCac = cohortMeta ? ue.ltgpToCac : null;
 
   return {
     cacPerSignedClient,
@@ -952,9 +960,13 @@ export async function fetchCacKPIs(
     placementCacLoaded: curLoaded.placement,
     prevPlacementCacLoaded: prevLoaded.placement,
     ltgp,
+    grossMarginPct,
     placementRate,
+    cohortAcquisitionCost: ue.acquisitionCost,
     costPerPlacedClient,
     ltgpToCac,
+    prevLtgpToCac: prevUe?.ltgpToCac ?? null,
+    cohortEnd: nzDate(cohortEnd),
     cohortSize,
     placedClientCount,
     cacPerSignedClientDeltaPct,
