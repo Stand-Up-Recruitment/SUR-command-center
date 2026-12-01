@@ -362,8 +362,6 @@ export interface XeroFinanceData {
   ausTotalCosts: number;
   ausGrossProfit: number;
   ausRecruiterBonuses?: number; // "Salaries - Commissions" from Xero, reclassified as AUS COGS
-  ausCandidateAdsCogs?: number; // Advertising - Candidate Attraction + Job Board Advertising, inside ausTotalCogs
-  ausRecruiterPayCogs?: number; // Salaries/KiwiSaver/ACC - Recruiters, inside ausTotalCogs
   advertising: number;
   ausAdvertising?: number;
   nzAdvertising?: number;
@@ -451,13 +449,19 @@ export interface CacKPIs {
   placementCacLoaded: number | null;
   prevPlacementCacLoaded: number | null;
 
-  // Unit economics, clients signed 1 Apr → 90 days ago. null without payroll data / placed clients.
-  // LTGP = average (fees × gross margin − Candidate CAC × placements) per placed client.
-  // LTGP:CAC = LTGP ÷ (Client CAC ÷ placement rate).
+  // Unit economics for one group: clients signed 1 Apr → cohortEnd (90 days ago). null without placed clients.
+  // LTGP = average fees × AUS gross margin per paying client. Free replacements and unbilled
+  // Completed / End placements (no Xero invoice line) are left out.
+  // CAC per paying client = (client Meta spend + Les's sales time, 1 Apr → cohortEnd) ÷ paying clients.
+  // prevLtgpToCac = the same with the group ending 30 days earlier.
   ltgp: number | null;
+  grossMarginPct: number;
   placementRate: number;
+  cohortAcquisitionCost: number;
   costPerPlacedClient: number | null;
   ltgpToCac: number | null;
+  prevLtgpToCac: number | null;
+  cohortEnd: string;
   cohortSize: number;
   placedClientCount: number;
 
