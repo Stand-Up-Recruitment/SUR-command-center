@@ -18,13 +18,14 @@ export interface TierInfo {
   kind: 'sourcer' | 'placer';
   kicker: number; // NZD per placement
   next?: { tier: string; submissions?: number; placements: number };
+  since?: string; // tier start (ISO); sourced tally only counts client interviews from here on
 }
 const TIERS: Record<string, TierInfo> = {
   ian:    { tier: 'Senior Placer', kind: 'placer', kicker: 800 },
   ayn:    { tier: 'Senior Placer', kind: 'placer', kicker: 0 },
   lionel: { tier: 'Intermediate Placer 1', kind: 'placer', kicker: 400, next: { tier: 'Senior Placer', placements: 9 } },
   amir:   { tier: 'Team Lead (in training)', kind: 'placer', kicker: 800 },
-  ty:     { tier: 'Sourcer 1', kind: 'sourcer', kicker: 0, next: { tier: 'Sourcer 2', submissions: 10, placements: 1 } },
+  ty:     { tier: 'Sourcer 1', kind: 'sourcer', kicker: 0, next: { tier: 'Sourcer 2', submissions: 10, placements: 1 }, since: '2026-11-23T00:00:00+13:00' },
 };
 export const tierFor = (name: string): TierInfo | undefined => TIERS[firstName(name)];
 
@@ -161,7 +162,7 @@ const normName = (n: string) => n.trim().toLowerCase().replace(/\s+/g, ' ');
  * earliest row sourced them; it's a sourced submission once the candidate has a Client-Candidate
  * Interview row, and a sourced placement once they have a signed contract (matched by candidate
  * name; fall-overs still count). Bot-booked candidates are logged under the bot, so they don't count.
- * shortcut: counts are all-time, not since the last tier change; add tier dates when someone moves up.
+ * With a tier `since` date, only candidates whose first client interview is on/after it count.
  */
 export function sourcedTally(rows: SourcingRow[], placedCandidateNames: string[]) {
   const byCandidate = new Map<string, SourcingRow[]>();
@@ -176,6 +177,9 @@ export function sourcedTally(rows: SourcingRow[], placedCandidateNames: string[]
   for (const cRows of byCandidate.values()) {
     if (!cRows.some(r => r.Status === 'Client-Candidate Interview')) continue;
     const first = cRows.reduce((a, b) => (Date.parse(b.Created!) < Date.parse(a.Created!) ? b : a));
+    const since = tierFor(first.Name!)?.since;
+    const submittedAt = Math.min(...cRows.filter(r => r.Status === 'Client-Candidate Interview').map(r => Date.parse(r.Created!)));
+    if (since && submittedAt < Date.parse(since)) continue;
     const t = out.get(firstName(first.Name!)) ?? { submissions: 0, placements: 0 };
     t.submissions++;
     if (cRows.some(r => r['Candidate Name']?.some(n => placed.has(normName(n))))) t.placements++;
