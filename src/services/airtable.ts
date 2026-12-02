@@ -175,7 +175,7 @@ const INSTALMENTS_TABLE_ID = 'tblzsNY9hiQunnopk';
 const isFallThrough = (f: { Status?: string; 'Cancellation Date'?: string }) =>
   f.Status === 'End' && Boolean(f['Cancellation Date']);
 
-type PipelineFields = { Status?: string; Created?: string; Name?: string; 'Candidates Email'?: string[]; 'Candidate Name'?: string[] };
+type PipelineFields = { Status?: string; Created?: string; 'Activity Date'?: string; Name?: string; 'Candidates Email'?: string[]; 'Candidate Name'?: string[] };
 type RecruiterPlacementFields = { 'Created Date'?: string; Recruiter?: string; Status?: string; 'Cancellation Date'?: string; 'Candidate Name'?: string };
 
 // The pipeline table logs one record per stage per candidate, but a candidate is sometimes
