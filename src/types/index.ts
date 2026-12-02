@@ -69,8 +69,8 @@ export interface RecruiterStat {
   placements3m: number;
   sourcedSubmissions: number;
   sourcedPlacements: number;
-  // Sourcers only: screens and interviews booked for Placers yesterday, today, this week and this month.
-  sourcer?: Record<'yesterday' | 'day' | 'week' | 'month', { screened: number; booked: number }>;
+  // Sourcers only: screens and interviews booked for Placers today, this week and this month.
+  sourcer?: Record<'day' | 'week' | 'month', { screened: number; booked: number }>;
 }
 
 export interface RollingRates {

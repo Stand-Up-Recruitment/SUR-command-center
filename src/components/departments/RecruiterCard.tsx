@@ -124,14 +124,12 @@ const BOARD_COLS = 'minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1
 const SOURCER_COLS = 'minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 2fr) minmax(0, 1.9fr)';
 const SOURCER_DAILY_SCREENED = 20;
 const SOURCER_DAILY_INTERVIEWS = 5; // internal interviews booked for placers
-// Flat working days per period: targets are 20 / 20 / 100 / 400 screened.
-const SOURCER_PERIODS = [['yesterday', 'Yesterday', 1], ['day', 'Today', 1], ['week', 'This week', 5], ['month', 'This month', 20]] as const;
-type SourcerPeriod = typeof SOURCER_PERIODS[number][0];
+// Flat working days per period: targets are 20 / 100 / 400 screened.
+const SOURCER_PERIODS = [['day', 'Today', 1], ['week', 'Week', 5], ['month', 'Month', 20]] as const;
 
 export function RecruiterCard() {
   const [frame, setFrame] = useState<TimeFrame>('month');
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [sourcerPeriod, setSourcerPeriod] = useState<SourcerPeriod>('day');
   const { data, error, isLoading, isFetching } = useRecruiterKPIs(frame);
   const { data: jobAgingData } = useJobAging();
   const { data: voiceCallData } = useVoiceCallKPIs(frame);
@@ -497,35 +495,36 @@ export function RecruiterCard() {
             })}
             {sourcers.length > 0 && (
               <div style={{ display: 'grid', gridTemplateColumns: SOURCER_COLS, gap: 12, padding: '14px 20px', borderBottom: `1px solid ${C.border}`, background: '#17181B', ...LABEL, fontSize: 12 }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  SOURCER
-                  <select value={sourcerPeriod} onChange={e => setSourcerPeriod(e.target.value as SourcerPeriod)} aria-label="Sourcer period"
-                    style={{ height: 30, background: C.card, color: C.text, border: `1px solid ${C.border}`, borderRadius: 8, padding: '0 8px', fontSize: 12 }}>
-                    {SOURCER_PERIODS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-                  </select>
-                </span>
-                <span>STATUS</span><span>SCREENED · {SOURCER_DAILY_SCREENED}/DAY</span><span>INTERVIEWS BOOKED FOR PLACERS · {SOURCER_DAILY_INTERVIEWS}/DAY</span><span>ACTION</span>
+                <span>SOURCER</span><span>STATUS</span><span>SCREENED · {SOURCER_DAILY_SCREENED}/DAY</span><span>INTERVIEWS BOOKED FOR PLACERS · {SOURCER_DAILY_INTERVIEWS}/DAY</span><span>ACTION</span>
               </div>
             )}
             {sourcers.map(r => {
               const tier = tierFor(r.stat.name);
               const act = r.stat.sourcer;
-              // Done vs the full-period target; colour is pace vs the share needed by now (yesterday is a whole day).
-              const [, , days] = SOURCER_PERIODS.find(([v]) => v === sourcerPeriod)!;
-              const wdP = sourcerPeriod === 'yesterday' ? workingDays('day', now - 86_400_000) : workingDays(sourcerPeriod, now);
-              const metric = (key: 'screened' | 'booked', daily: number) => {
-                const done = act?.[sourcerPeriod][key] ?? null;
+              // Done vs the full-period target; colour is pace vs the share needed by now.
+              const rowsFor = (key: 'screened' | 'booked', daily: number) => SOURCER_PERIODS.map(([f, label, days]) => {
+                const done = act?.[f][key] ?? null;
                 const target = daily * days;
-                return { done, target, pace: pace(done, neededByToday(target, wdP)) };
-              };
-              const screened = metric('screened', SOURCER_DAILY_SCREENED);
-              const booked = metric('booked', SOURCER_DAILY_INTERVIEWS);
-              const status = (['red', 'amber', 'green'] as Pace[]).find(t => t === screened.pace || t === booked.pace) ?? 'grey';
+                return { f, label, done, target, pace: pace(done, neededByToday(target, workingDays(f, now))) };
+              });
+              const screened = rowsFor('screened', SOURCER_DAILY_SCREENED);
+              const booked = rowsFor('booked', SOURCER_DAILY_INTERVIEWS);
+              // Status and action follow the page's week/month picker.
+              const screenedPace = screened.find(x => x.f === frame)!.pace;
+              const bookedPace = booked.find(x => x.f === frame)!.pace;
+              const status = (['red', 'amber', 'green'] as Pace[]).find(t => t === screenedPace || t === bookedPace) ?? 'grey';
               const behind = (x: Pace) => x === 'red' || x === 'amber';
-              const action = behind(booked.pace) ? 'Book more interviews for placers'
-                : behind(screened.pace) ? 'Screen more candidates' : 'Keep going';
-              const cell = (x: typeof screened) => (
-                <span style={{ fontFamily: NUM_FONT, fontSize: 20, fontWeight: 700, color: PACE_COLOR[x.pace] }}>{x.done ?? '—'} / {x.target}</span>
+              const action = behind(bookedPace) ? 'Book more interviews for placers'
+                : behind(screenedPace) ? 'Screen more candidates' : 'Keep going';
+              const cell = (xs: typeof screened) => (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {xs.map(x => (
+                    <span key={x.f} style={{ fontFamily: NUM_FONT, fontSize: 16, fontWeight: 700, color: PACE_COLOR[x.pace] }}>
+                      <span style={{ display: 'inline-block', width: 52, fontSize: 12, fontWeight: 500, color: C.muted }}>{x.label}</span>
+                      {x.done ?? '—'} / {x.target}
+                    </span>
+                  ))}
+                </div>
               );
               return (
                 <div key={r.stat.name} style={{ display: 'grid', gridTemplateColumns: SOURCER_COLS, gap: 12, padding: '16px 20px', alignItems: 'center' }}>
