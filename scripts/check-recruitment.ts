@@ -67,7 +67,8 @@ assert.deepEqual(tally.get('ian'), { submissions: 1, placements: 0 });
 const pr = (Name: string, Status: string, Created: string, c: string) => ({ Name, Status, Created, 'Candidates Email': [c] });
 const act = sourcerActivity([
   pr('Ty', 'Phone Interview', '2026-11-27T01:00:00Z', 'f'), pr('Lionel', 'Internal Interview', '2026-12-01T01:00:00Z', 'f'), // booked via placer
-  pr('Ty', 'Phone Interview', '2026-12-01T02:00:00Z', 'g'), pr('Ty', 'Phone Interview', '2026-12-01T03:00:00Z', 'g'), // screened once
+  pr('Ty', 'Screened', '2026-12-01T02:00:00Z', 'g'), pr('Ty', 'Screened', '2026-12-01T03:00:00Z', 'g'), // screened once
+  pr('Ty', 'Phone Interview', '2026-12-01T04:00:00Z', 'i'), // interview booking, not a screen
   pr('Ian', 'Internal Interview', '2026-12-01T01:00:00Z', 'h'), // not Ty's candidate
 ], 'Ty Example', Date.parse('2026-11-30T11:00:00Z'), Date.parse('2026-12-02T11:00:00Z'));
 assert.deepEqual(act, { screened: 1, booked: 1 });
