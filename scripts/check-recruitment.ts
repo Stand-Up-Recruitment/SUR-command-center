@@ -63,15 +63,19 @@ const tally = sourcedTally([
 assert.deepEqual(tally.get('ty'), { submissions: 1, placements: 1 });
 assert.deepEqual(tally.get('ian'), { submissions: 1, placements: 0 });
 
-// Sourcer bookings: a candidate Ty screened counts when anyone logs the Internal Interview in the period.
-const pr = (Name: string, Status: string, Created: string, c: string) => ({ Name, Status, Created, 'Candidates Email': [c] });
+// Sourcer activity: own Screened rows are screens, own Interview Booked / Phone Interview rows are bookings,
+// dated by Activity Date when set (backfilled rows are logged today but happened earlier).
+const pr = (Name: string, Status: string, Created: string, c: string, activity?: string) =>
+  ({ Name, Status, Created, 'Candidates Email': [c], ...(activity ? { 'Activity Date': activity } : {}) });
 const act = sourcerActivity([
-  pr('Ty', 'Phone Interview', '2026-11-27T01:00:00Z', 'f'), pr('Lionel', 'Internal Interview', '2026-12-01T01:00:00Z', 'f'), // booked via placer
   pr('Ty', 'Screened', '2026-12-01T02:00:00Z', 'g'), pr('Ty', 'Screened', '2026-12-01T03:00:00Z', 'g'), // screened once
-  pr('Ty', 'Phone Interview', '2026-12-01T04:00:00Z', 'i'), // interview booking, not a screen
-  pr('Ian', 'Internal Interview', '2026-12-01T01:00:00Z', 'h'), // not Ty's candidate
+  pr('Ty', 'Screened', '2026-12-05T02:00:00Z', 'j', '2026-12-01T01:00:00Z'), // backfilled: Activity Date wins
+  pr('Ty', 'Screened', '2026-12-01T02:00:00Z', 'k', '2026-11-20T01:00:00Z'), // backfilled before the period
+  pr('Ty', 'Interview Booked', '2026-12-05T02:00:00Z', 'g', '2026-12-01T04:00:00Z'), // booking
+  pr('Ty', 'Phone Interview', '2026-12-01T04:00:00Z', 'i'), // booking logged by Update Job Flow
+  pr('Lionel', 'Internal Interview', '2026-12-01T01:00:00Z', 'g'), // someone else's row
 ], 'Ty Example', Date.parse('2026-11-30T11:00:00Z'), Date.parse('2026-12-02T11:00:00Z'));
-assert.deepEqual(act, { screened: 1, booked: 1 });
+assert.deepEqual(act, { screened: 2, booked: 2 });
 assert.deepEqual(workingDays('day', Date.parse('2026-12-02T09:00:00+13:00')), { elapsed: 1, total: 1 });
 assert.deepEqual(workingDays('day', Date.parse('2026-12-05T09:00:00+13:00')), { elapsed: 0, total: 0 }); // Saturday
 

@@ -154,7 +154,9 @@ export function recruitmentPace(
   };
 }
 
-type SourcingRow = { Name?: string; Status?: string; Created?: string; 'Candidates Email'?: string[]; 'Candidate Name'?: string[] };
+type SourcingRow = { Name?: string; Status?: string; Created?: string; 'Activity Date'?: string; 'Candidates Email'?: string[]; 'Candidate Name'?: string[] };
+// When it happened: Activity Date (set on backfilled and n8n Screened rows), else when the row was logged.
+const at = (r: SourcingRow) => Date.parse(r['Activity Date'] ?? r.Created ?? '');
 const normName = (n: string) => n.trim().toLowerCase().replace(/\s+/g, ' ');
 
 /**
@@ -168,7 +170,7 @@ export function sourcedTally(rows: SourcingRow[], placedCandidateNames: string[]
   const byCandidate = new Map<string, SourcingRow[]>();
   for (const r of rows) {
     const c = r['Candidates Email']?.[0];
-    if (!c || !r.Created || !r.Name?.trim()) continue;
+    if (!c || Number.isNaN(at(r)) || !r.Name?.trim()) continue;
     if (!byCandidate.has(c)) byCandidate.set(c, []);
     byCandidate.get(c)!.push(r);
   }
@@ -176,9 +178,9 @@ export function sourcedTally(rows: SourcingRow[], placedCandidateNames: string[]
   const out = new Map<string, { submissions: number; placements: number }>();
   for (const cRows of byCandidate.values()) {
     if (!cRows.some(r => r.Status === 'Client-Candidate Interview')) continue;
-    const first = cRows.reduce((a, b) => (Date.parse(b.Created!) < Date.parse(a.Created!) ? b : a));
+    const first = cRows.reduce((a, b) => (at(b) < at(a) ? b : a));
     const since = tierFor(first.Name!)?.since;
-    const submittedAt = Math.min(...cRows.filter(r => r.Status === 'Client-Candidate Interview').map(r => Date.parse(r.Created!)));
+    const submittedAt = Math.min(...cRows.filter(r => r.Status === 'Client-Candidate Interview').map(at));
     if (since && submittedAt < Date.parse(since)) continue;
     const t = out.get(firstName(first.Name!)) ?? { submissions: 0, placements: 0 };
     t.submissions++;
@@ -358,19 +360,15 @@ export function shouldWeHire(
 }
 
 /**
- * A Sourcer's activity in [from, to): screens are the Screened rows they logged (n8n writes one when a
- * candidate moves to Screened in JobAdder, from 3 Dec 2026); bookings are candidates they screened or
- * phone-interviewed (at any time) who got an Internal Interview row in the period, whoever logged it,
- * since the Placer often logs the booking. Each candidate counts once.
+ * A Sourcer's activity in [from, to), dated by Activity Date (else Created): screens are their Screened
+ * rows (n8n logs one when a candidate moves to Screened in JobAdder); bookings are their Interview Booked
+ * rows (backfilled) and Phone Interview rows (Update Job Flow logs one when they move a candidate from
+ * Phone Interview on to Internal Interview). Each candidate counts once.
  */
 export function sourcerActivity(rows: SourcingRow[], name: string, from: number, to: number) {
   const me = firstName(name);
-  const mine = (r: SourcingRow) => firstName(r.Name ?? '') === me;
-  const inPeriod = (r: SourcingRow) => { const t = Date.parse(r.Created ?? ''); return t >= from && t < to; };
-  const cand = (r: SourcingRow) => r['Candidates Email']?.[0];
-  const screens = rows.filter(r => mine(r) && r.Status === 'Screened' && cand(r));
-  // Phone Interview rows keep credit for candidates screened before Screened rows existed.
-  const screenedEver = new Set(rows.filter(r => mine(r) && (r.Status === 'Screened' || r.Status === 'Phone Interview') && cand(r)).map(cand));
-  const booked = rows.filter(r => r.Status === 'Internal Interview' && inPeriod(r) && cand(r) && (mine(r) || screenedEver.has(cand(r))));
-  return { screened: new Set(screens.filter(inPeriod).map(cand)).size, booked: new Set(booked.map(cand)).size };
+  const mine = (r: SourcingRow) => firstName(r.Name ?? '') === me && Boolean(r['Candidates Email']?.[0]);
+  const inPeriod = (r: SourcingRow) => { const t = at(r); return t >= from && t < to; };
+  const count = (statuses: string[]) => new Set(rows.filter(r => mine(r) && statuses.includes(r.Status ?? '') && inPeriod(r)).map(r => r['Candidates Email']![0])).size;
+  return { screened: count(['Screened']), booked: count(['Interview Booked', 'Phone Interview']) };
 }
