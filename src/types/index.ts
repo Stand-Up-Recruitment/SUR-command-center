@@ -433,8 +433,7 @@ export interface CacKPIs {
 
   // CAC per Qualified Candidate = candidate Meta spend ÷ qualified candidates.
   // Qualified candidate = Airtable candidate who is an NZ Citizen and whose Category
-  // (from the AI category matcher) is a skilled trade, i.e. not in the editable
-  // non-trade list in the Marketing settings.
+  // (from the AI category matcher) matches a trade with an open JobAdder job.
   cacPerQualifiedCandidate: number;
   prevCacPerQualifiedCandidate: number;
 
@@ -589,7 +588,6 @@ export interface MarketingSettings {
   monthlyBudget: number | null;
   postsPerWeek: number;
   targets: MarketingTargets;
-  nonTradeCategories: string[];
   spikeRule: SpikeRule;
 }
 

@@ -57,7 +57,6 @@ function SettingsPanel({ settings, suggested, onClose }: { settings: MarketingSe
     costPerBookedCall: str(settings.targets.costPerBookedCall),
     costPerQualifiedCandidate: str(settings.targets.costPerQualifiedCandidate),
   });
-  const [nonTrade, setNonTrade] = useState(settings.nonTradeCategories.join('\n'));
   const rule0 = settings.spikeRule ?? DEFAULT_SPIKE_RULE;
   const [rule, setRule] = useState({ spikePct: String(rule0.spikePct), watchPct: String(rule0.watchPct), minSpend: String(rule0.minSpend) });
   const [password, setPassword] = useState('');
@@ -77,7 +76,6 @@ function SettingsPanel({ settings, suggested, onClose }: { settings: MarketingSe
             costPerBookedCall: numOrNull(targets.costPerBookedCall),
             costPerQualifiedCandidate: numOrNull(targets.costPerQualifiedCandidate),
           },
-          nonTradeCategories: nonTrade.split('\n').map(c => c.trim()).filter(Boolean),
           spikeRule: { spikePct: Number(rule.spikePct), watchPct: Number(rule.watchPct), minSpend: Number(rule.minSpend) },
         },
         adminPassword: password,
@@ -126,9 +124,6 @@ function SettingsPanel({ settings, suggested, onClose }: { settings: MarketingSe
             </div>
           ))}
         </div>
-
-        <label style={label}>Categories that are NOT a skilled trade (one per line). Everything else, for an NZ citizen, counts as qualified.</label>
-        <textarea style={{ ...input, margin: '4px 0 12px', height: 120, fontFamily: 'inherit' }} value={nonTrade} onChange={e => setNonTrade(e.target.value)} />
 
         <label style={label}>Admin password</label>
         <input style={{ ...input, margin: '4px 0 12px' }} type="password" value={password} onChange={e => setPassword(e.target.value)} />
@@ -679,7 +674,7 @@ export function MarketingCard() {
         <span style={{ color: C.red, fontWeight: 600 }}>Red</span> counts under 75%, costs 20%+ over ·{' '}
         <span style={{ fontWeight: 600 }}>Grey</span> no target or no data. Until targets are set, costs compare to same day last month.<br />
         Needed by today = monthly target × days elapsed ÷ days in month (calendar days, ads run every day). Paid figures are Meta-reported.
-        Calls booked = client leads with a booked meeting, by booking date (Airtable). Qualified = NZ citizen whose category is a skilled trade (Airtable).
+        Calls booked = client leads with a booked meeting, by booking date (Airtable). Qualified = NZ citizen (Airtable) whose category matches an open job in JobAdder.
       </div>
 
       {showSettings && settings && <SettingsPanel settings={settings} suggested={suggestedTargets(m)} onClose={() => setShowSettings(false)} />}
