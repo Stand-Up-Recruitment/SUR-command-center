@@ -24,7 +24,7 @@ import {
 } from './metaAds.js';
 import { toMs, trailingDays, last12Months, nzDate, type MonthWindow, type DayRange } from '../lib/nzTime.js';
 import { env } from '../lib/env.js';
-import { candidateQualifier, DEFAULT_NON_TRADE_CATEGORIES } from '../lib/qualified.js';
+import { candidateQualifier } from '../lib/qualified.js';
 import { tradeOf } from '../lib/demand.js';
 import { isNonRecruiter, sourcedTally, sourcerActivity, tierFor, firstName } from '../lib/recruitment.js';
 import { companyKey } from '../lib/companyKey.js';
@@ -470,8 +470,6 @@ function isClientQualified(f: ClientLeadFields) {
   return f.Status === 'Moved to CRM';
 }
 
-const isCandidateQualified = candidateQualifier(DEFAULT_NON_TRADE_CATEGORIES);
-
 function buildLeadMetric(
   thisRecs: (ClientLeadFields | CandidateLeadFields)[],
   prevRecs: (ClientLeadFields | CandidateLeadFields)[],
@@ -495,7 +493,8 @@ function buildLeadMetric(
 function buildChannels(
   thisClients: ClientLeadFields[],
   thisCandidates: CandidateLeadFields[],
-  spend: number
+  spend: number,
+  isCandidateQualified: (f: CandidateLeadFields) => boolean,
 ): ChannelRow[] {
   const paidCandidates    = thisCandidates.filter(f => Boolean(f.UTMs?.trim()) && f.UTMs !== 'social');
   const socialCandidates  = thisCandidates.filter(f => f.UTMs === 'social');
@@ -532,6 +531,7 @@ export async function fetchMarketingKPIs(frame: TimeFrame = 'month'): Promise<Ma
     spend,
     budgetRecords,
     cpr,
+    openTrades,
   ] = await Promise.all([
     fetchAllFromBase<ClientLeadFields>(CLIENTS_BASE_ID, CLIENTS_TABLE_ID, {}),
     fetchAllFromBase<CandidateLeadFields>(CANDIDATES_BASE_ID, CANDIDATES_TABLE_ID, {}),
@@ -540,7 +540,9 @@ export async function fetchMarketingKPIs(frame: TimeFrame = 'month'): Promise<Ma
       maxRecords: '1',
     }).catch(() => [] as MarketingConfigFields[]),
     fetchMetaCprByGroup(),
+    fetchOpenTrades(),
   ]);
+  const isCandidateQualified = candidateQualifier(openTrades);
 
   const b = timeBoundaries(frame);
 
@@ -585,7 +587,7 @@ export async function fetchMarketingKPIs(frame: TimeFrame = 'month'): Promise<Ma
   return {
     candidates: candidateMetric,
     clients: clientMetric,
-    channels: buildChannels(thisClients, thisCandidates, spend.thisWeek),
+    channels: buildChannels(thisClients, thisCandidates, spend.thisWeek, isCandidateQualified),
     spend,
     weeklyBudget,
   };
@@ -767,14 +769,14 @@ type AcquisitionData = {
   isQualified: (f: CandidateLeadFields) => boolean;
 };
 
-// The non-trade category list lives in the Marketing settings (Supabase, via the API).
-async function fetchNonTradeCategories(): Promise<string[]> {
+// Trades with an open JobAdder job (from the demand feed); null if the feed is down.
+async function fetchOpenTrades(): Promise<string[] | null> {
   try {
-    const res = await fetch('/api/marketing-settings');
+    const res = await fetch('/api/marketing-demand');
     const body = res.ok ? await res.json() : null;
-    return Array.isArray(body?.nonTradeCategories) ? body.nonTradeCategories : DEFAULT_NON_TRADE_CATEGORIES;
+    return Array.isArray(body?.openTrades) ? body.openTrades : null;
   } catch {
-    return DEFAULT_NON_TRADE_CATEGORIES;
+    return null;
   }
 }
 
@@ -800,18 +802,18 @@ function acquisitionCacs(
 }
 
 async function fetchAcquisitionData(): Promise<AcquisitionData> {
-  const [mainClients, salesTranscripts, candidates, callBookings, nonTrade] = await Promise.all([
+  const [mainClients, salesTranscripts, candidates, callBookings, openTrades] = await Promise.all([
     fetchAllFromBase<MainClientFields>(CLIENTS_BASE_ID, MAIN_CLIENT_TABLE_ID, {}, ['Signed Date', 'Company Name']),
     fetchAllFromBase<{ Created?: string }>(CLIENTS_BASE_ID, SALES_TRANSCRIPT_TABLE_ID, {}, ['Created'])
       .catch(() => [] as { Created?: string }[]),
     fetchAllFromBase<CandidateLeadFields>(CANDIDATES_BASE_ID, CANDIDATES_TABLE_ID, {}, ['NZ Citizenship Status', 'Category', 'Created']),
     fetchAllFromBase<CallBookingFields>(CLIENTS_BASE_ID, CLIENTS_TABLE_ID, {}, ['Created', 'Meeting Link', 'Call Booked', 'Booked At']),
-    fetchNonTradeCategories(),
+    fetchOpenTrades(),
   ]);
   return {
     mainClients: mainClients.filter(c => c['Company Name'] !== 'Stand Up Recruitment'),
     salesTranscripts, candidates, callBookings,
-    isQualified: candidateQualifier(nonTrade),
+    isQualified: candidateQualifier(openTrades),
   };
 }
 
