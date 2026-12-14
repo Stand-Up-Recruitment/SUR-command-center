@@ -272,7 +272,7 @@ export function RetentionCard() {
             </tbody>
           </table>
           <div style={{ ...NOTE, marginTop: 10 }}>
-            Sorted red → amber → green, then by next check-in. Rachel sets the risk after each check-in (JobAdder note type "Check-in", line "Risk: Red/Amber/Green").
+            Sorted red → amber → green, then by next check-in. Check-ins are JobAdder notes of type "Week N", "Day N" or "Pre Departure"; add a line "Risk: Red/Amber/Green" to set the risk.
             The system forces amber if a check-in is more than 7 days overdue. {s.pipeline.at(-1)!.count} complete + {s.tracker.length} in the tracker + {s.fallOvers} fell over = {s.signed} signed.
           </div>
         </Card>

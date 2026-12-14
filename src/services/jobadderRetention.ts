@@ -5,7 +5,7 @@ const WEBHOOK_URL = env.VITE_N8N_RETENTION_WEBHOOK_URL as string | undefined;
 
 export const hasRetentionCredentials = Boolean(WEBHOOK_URL);
 
-// The webhook reads every placement's notes from JobAdder (rate-limited), so it takes ~25s.
+// The webhook returns rows n8n cached from JobAdder (refreshed every 5 min, 6am–9pm NZ), so it is quick.
 export async function fetchRetentionPlacements(): Promise<RetentionPlacement[]> {
   if (!WEBHOOK_URL) throw new Error('VITE_N8N_RETENTION_WEBHOOK_URL not configured');
   const res = await fetch(WEBHOOK_URL, { signal: AbortSignal.timeout(90_000) });
