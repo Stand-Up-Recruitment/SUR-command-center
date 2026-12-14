@@ -21,7 +21,7 @@ const pl = (startDate: string, opts: { drop?: string; live?: string; status?: st
 
 const data = [
   pl('2026-09-30', { drop: '2026-10-20' }),                           // day before the window: dropped
-  pl('2026-11-20'),                                                  // November: started, under 4 weeks
+  pl('2026-11-20', { notes: [{ type: 'Week 1', text: 'Good both sides.', createdAt: '2026-11-27T01:00:00Z', createdBy: '' }] }), // November: started, under 4 weeks
   pl('2026-11-25', { live: '2026-11-25', drop: '2026-11-28' }),       // November, fell over (only 3 days in)
   pl('2026-10-01', { live: '2026-10-01', drop: '2026-11-10', fee: 'Replacement owed' }),
   pl('2027-01-12', { status: 'Flight Confirmed' }),                  // booked
@@ -56,6 +56,9 @@ assert.equal(s.pipeline.reduce((n, b) => n + b.count, 0) + s.fallOvers, s.signed
 // Check-in: Nov 20 starter in week 2 with no check-in logged is due (start date) but outside the danger zone.
 assert.equal(s.checkInsDue, 0);
 assert.equal(s.tracker.find(t => t.startDate === '2026-11-20')!.risk, 'green');
+// A "Week N" note is a check-in: week 2 of employment, so the next one is 7 days later.
+assert.deepEqual(s.tracker.find(t => t.startDate === '2026-11-20')!.lastCheckIn, { date: '2026-11-27', note: 'Good both sides.' });
+assert.equal(s.tracker.find(t => t.startDate === '2026-11-20')!.nextCheckIn, '2026-12-04');
 console.log('retention checks passed');
 
 const file = process.argv[2];

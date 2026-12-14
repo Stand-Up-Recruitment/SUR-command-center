@@ -68,13 +68,15 @@ export interface PlacementFacts {
   problemDate: string | null;  // first At Risk / Dropoff Reason / drop-off status
   reason: string | null;       // one of REASONS, else the note's own reason text; null if none logged
   atRisk: { date: string; by: string; issue: string } | null;
-  checkIn: { date: string; risk: Risk | null; note: string } | null; // latest "Check-in" note
+  checkIn: { date: string; risk: Risk | null; note: string } | null; // latest check-in note (Week N / Day N / Pre Departure / Check-in)
   feeOutcome: { outcome: string; amountLost: number } | null;
   replaces: number | null;     // this placement replaces that placementId
   guaranteeEnd: string | null;
 }
 
 const isStatusTo = (text: string, status: string) => new RegExp(`\\bto ${status}\\b`, 'i').test(text);
+// Check-ins are logged as "Pre Departure", "Day 1", "Week 1"…"Week 16" (or "Check-in") notes; the n8n webhook keeps the same types.
+const CHECK_IN_TYPE = /^(check-in|pre departure|day \d+|week \d+)$/i;
 const notesOf = (p: RetentionPlacement, type: string) =>
   p.notes.filter(n => n.type.trim().toLowerCase() === type.toLowerCase()).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
@@ -107,7 +109,7 @@ export function placementFacts(p: RetentionPlacement, today: string): PlacementF
     issue: freeText(riskNote.text) || '—',
   } : null;
 
-  const checkInNote = notesOf(p, 'Check-in').at(-1);
+  const checkInNote = p.notes.filter(n => CHECK_IN_TYPE.test(n.type.trim())).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
   const riskLabel = checkInNote ? field(checkInNote.text, 'Risk')?.toLowerCase() : null;
   const checkIn = checkInNote ? {
     date: nzDate(checkInNote.createdAt),
