@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLeaderboardPlacements, useOverviewSettings } from '../hooks/queries';
 import { DEFAULT_PLAN_SETTINGS } from '../lib/placementPlan';
-import { DEFAULT_RECRUITMENT_SETTINGS, firstName, tierFor } from '../lib/recruitment';
+import { firstName } from '../lib/recruitment';
 import { timeBoundaries } from '../services/airtable';
 import { COLORS, CARD_STYLE } from '../styles/tokens';
 import type { LeaderboardPlacement } from '../services/jobadderLeaderboard';
 
 const REFRESH_MS = 15 * 60 * 1000;
-const PLACERS = DEFAULT_RECRUITMENT_SETTINGS.recruiters.map(r => r.name).filter(n => tierFor(n)?.kind === 'placer');
+const PLACERS = ['Ayn', 'Ian', 'Lionel', 'Ty']; // who is on the board (by first name)
 const MEDALS = ['#f5c542', '#c9d1db', '#cd8a4a']; // gold, silver, bronze
 const PLACER_TARGET = 40; // yearly placements per placer
 const LEADERBOARD_START = Date.parse('2027-01-01T00:00:00+13:00'); // counting starts on 1 Jan 2027 NZ
