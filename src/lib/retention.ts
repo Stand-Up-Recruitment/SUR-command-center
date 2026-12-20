@@ -96,11 +96,11 @@ export function placementFacts(p: RetentionPlacement, today: string): PlacementF
   const lastReasonNote = reasonNotes.at(-1);
   const reasonFull = [reasonText, lastReasonNote && freeText(lastReasonNote.text)].filter(Boolean).join(' — ') || null;
 
-  // Pre-start = never reached Contract Live before the drop-off. "Stage: Pre-start" on the
-  // Dropoff Reason note corrects Contract Live that the old calendar automation set.
+  // Pre-start = never reached Contract Live or a Week N status before the drop-off. "Stage: Pre-start"
+  // on the Dropoff Reason note corrects Contract Live that the old calendar automation set.
   let stage: PlacementFacts['stage'] = null;
   if (dropped) {
-    const reachedLive = statusNotes.some(n => isStatusTo(n.text, 'Contract Live') && (!dropNote || n.createdAt <= dropNote.createdAt));
+    const reachedLive = statusNotes.some(n => isStatusTo(n.text, '(Contract Live|Week \\d+)') && (!dropNote || n.createdAt <= dropNote.createdAt));
     const forcedPre = reasonNotes.some(n => /pre/i.test(field(n.text, 'Stage') ?? ''));
     stage = reachedLive && !forcedPre ? 'post' : 'pre';
   }
