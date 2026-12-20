@@ -67,6 +67,7 @@ export interface PlacementFacts {
   dropDate: string | null;     // date the drop-off status was set
   problemDate: string | null;  // first At Risk / Dropoff Reason / drop-off status
   reason: string | null;       // one of REASONS, else the note's own reason text; null if none logged
+  reasonFull: string | null;   // the Dropoff Reason note as written: its Reason line plus any free text
   atRisk: { date: string; by: string; issue: string } | null;
   checkIn: { date: string; risk: Risk | null; note: string } | null; // latest check-in note (Week N / Day N / Pre Departure / Check-in)
   feeOutcome: { outcome: string; amountLost: number } | null;
@@ -92,6 +93,8 @@ export function placementFacts(p: RetentionPlacement, today: string): PlacementF
   const firstReasonNote = reasonNotes[0] ?? null;
   const reasonText = reasonNotes.map(n => field(n.text, 'Reason')).filter(Boolean).at(-1) ?? null;
   const reason = reasonText ? REASONS.find(r => r.match.test(reasonText))?.name ?? reasonText.replace(/\.$/, '') : null;
+  const lastReasonNote = reasonNotes.at(-1);
+  const reasonFull = [reasonText, lastReasonNote && freeText(lastReasonNote.text)].filter(Boolean).join(' — ') || null;
 
   // Pre-start = never reached Contract Live before the drop-off. "Stage: Pre-start" on the
   // Dropoff Reason note corrects Contract Live that the old calendar automation set.
@@ -128,7 +131,7 @@ export function placementFacts(p: RetentionPlacement, today: string): PlacementF
     started: Boolean(p.startDate && p.startDate <= today),
     dropped, stage, dropDate,
     problemDate: signals[0] ?? null,
-    reason, atRisk, checkIn,
+    reason, reasonFull, atRisk, checkIn,
     feeOutcome: feeNote ? {
       outcome: field(feeNote.text, 'Outcome') ?? '',
       amountLost: Number((field(feeNote.text, 'Amount lost') ?? '0').replace(/[^\d.]/g, '')) || 0,
@@ -169,6 +172,11 @@ export interface OwedRow {
   fellOver: string; fellWeek: number | null; due: string; daysLeft: number; status: string;
 }
 
+export interface DropOffRow {
+  placementId: number; candidate: string; client: string; role: string; recruiter: string;
+  stage: 'pre' | 'post' | null; week: number | null; date: string | null; reason: string | null; // reason as written in JobAdder
+}
+
 export interface RetentionSummary {
   today: string;
   signed: number;                // every placement with a start date from 1 Oct, incl. future starts
@@ -189,6 +197,7 @@ export interface RetentionSummary {
   startsSoon: number;            // starting in the next 14 days
   weekBands: { label: string; count: number }[];
   reasons: { name: string; stage: string; owner: ReasonOwner | null; count: number }[]; // categories, unmapped JobAdder reasons (owner null), "No reason logged"
+  dropOffs: DropOffRow[];        // every drop-off with its full reason, newest first
   unlabelled: number;
   byOwner: Record<ReasonOwner, number>;
   familyShare: number;           // 0..1 of all drop-offs
@@ -310,6 +319,11 @@ export function summariseRetention(placements: RetentionPlacement[], today = nzD
       .sort((a, b) => b.count - a.count),
     { name: NO_REASON, stage: '', owner: 'Rachel' as const, count: unlabelled },
   ];
+  const dropOffs: DropOffRow[] = drops.map(f => ({
+    placementId: f.p.placementId, candidate: f.p.candidate, client: f.p.company.name, role: f.p.jobTitle, recruiter: f.owner,
+    stage: f.stage, week: f.stage === 'post' ? Math.max(1, weekOf(f.p.startDate!, f.problemDate ?? f.dropDate ?? today)) : null,
+    date: f.dropDate, reason: f.reasonFull,
+  })).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
   const byOwner = Object.fromEntries(OWNERS.map(o => [o, reasons.filter(r => r.owner === o && r.name !== NO_REASON).reduce((n, r) => n + r.count, 0)])) as Record<ReasonOwner, number>;
   const family = drops.filter(f => f.reason === 'Family / personal').length;
   const familyShare = drops.length ? family / drops.length : 0;
@@ -352,6 +366,7 @@ export function summariseRetention(placements: RetentionPlacement[], today = nzD
     startsSoon: all.filter(f => !f.dropped && f.p.startDate! > today && f.p.startDate! <= addDaysYmd(today, 14)).length,
     weekBands,
     reasons,
+    dropOffs,
     unlabelled,
     byOwner,
     familyShare,

@@ -9,14 +9,13 @@ import { useRetentionPlacements, useRetentionSettings, useSaveRetentionSettings,
 import { COLORS, CARD_STYLE } from '../../styles/tokens';
 import { NZ, AM, RD, RAG_COLOR, shortDate, money0 } from '../shared/monthTheme';
 import { diagnoseRetention } from '../../lib/diagnosis';
-import { summariseRetention, preStartFeesLost, rateRag, DEFAULT_RETENTION_SETTINGS, OWNERS, NO_REASON, SMALL_SAMPLE, STICK_TARGETS, type RateRow, type ReasonOwner } from '../../lib/retention';
+import { summariseRetention, preStartFeesLost, rateRag, DEFAULT_RETENTION_SETTINGS, SMALL_SAMPLE, STICK_TARGETS, type RateRow } from '../../lib/retention';
 import type { DepartmentStatus, RetentionSettings } from '../../types';
 
 const LABEL: CSSProperties = { fontSize: 11, fontWeight: 700, color: COLORS.textSecondary, textTransform: 'uppercase', letterSpacing: '0.08em' };
 const NOTE: CSSProperties = { fontSize: 12, color: COLORS.textSecondary, lineHeight: 1.45 };
 const TH: CSSProperties = { ...LABEL, fontSize: 10, textAlign: 'left', padding: '6px 6px', borderBottom: `1px solid ${COLORS.border}` };
 const TD: CSSProperties = { padding: '7px 6px', fontSize: 13, color: COLORS.textPrimary, borderBottom: `1px solid ${COLORS.borderSubtle}` };
-const OWNER_COLOR: Record<ReasonOwner, string> = { Recruiter: RD, Sales: AM, Rachel: NZ };
 const CHIP: CSSProperties = { fontSize: 12, background: COLORS.border, borderRadius: 10, padding: '3px 10px', color: COLORS.textSecondary, whiteSpace: 'nowrap' };
 const stickColor = (v: number, target: number) => (v >= target ? NZ : v >= target - 15 ? AM : RD);
 
@@ -165,9 +164,7 @@ export function RetentionCard() {
   const status: DepartmentStatus =
     diagnosis.tone === 'green' ? 'on-track' : diagnosis.tone === 'amber' ? 'at-risk' : diagnosis.tone === 'red' ? 'off-track' : 'no-data';
   const rateColor = (r: number) => RAG_COLOR[rateRag(r, settings)];
-  const maxReason = Math.max(1, ...s.reasons.map(r => r.count));
   const maxBand = Math.max(1, ...s.weekBands.map(b => b.count));
-  const unmapped = s.reasons.filter(r => !r.owner).reduce((n, r) => n + r.count, 0);
   const owed = s.replacementsOwed;
   const t = s.trueRate;
   const lost = preStartFeesLost(s, placements);
@@ -301,7 +298,7 @@ export function RetentionCard() {
 
       {/* 7 · Where it's breaking */}
       <Section title="Where it's breaking" note="All placements from 1 Oct">
-        <Row cols="1fr 1fr">
+        <Row cols="minmax(0, 2fr) minmax(0, 3fr)">
           <Card title="Stage — when they fall over">
             {s.fallOvers > 0 ? (
               <div style={{ display: 'flex', height: 34, borderRadius: 8, overflow: 'hidden', fontSize: 13, fontWeight: 700, color: COLORS.bgPage }}>
@@ -324,28 +321,24 @@ export function RetentionCard() {
             </div>
           </Card>
 
-          <Card title="Why — reason and owner">
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead><tr><th style={TH}>Reason</th><th style={TH}>Stage</th><th style={TH}>Owner</th><th style={TH}>#</th><th style={{ ...TH, width: '30%' }} /></tr></thead>
-              <tbody>
-                {s.reasons.map(r => {
-                  const gap = r.name === NO_REASON;
-                  if (gap && !r.count) return null;
-                  return (
-                    <tr key={r.name}>
-                      <td style={{ ...TD, ...(gap && { color: AM }) }}>{r.name}</td><td style={TD}>{r.stage}</td><td style={TD}>{r.owner ?? '—'}</td>
-                      <td style={{ ...TD, ...(gap && { color: AM }) }}>{r.count || '–'}</td>
-                      <td style={TD}>{r.count > 0 && <div style={{ height: 10, borderRadius: 5, width: `${(r.count / maxReason) * 100}%`, background: gap ? AM : r.owner ? OWNER_COLOR[r.owner] : COLORS.textMuted }} />}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <div style={{ ...NOTE, marginTop: 10 }}>
-              <b>By owner:</b> {OWNERS.map(o => `${o} ${s.byOwner[o]}`).join(' · ')} · {s.fallOvers} drop-offs in total
-              {unmapped > 0 && <> · {unmapped} in JobAdder's own words, not mapped to a category or owner yet</>}
-              {s.familyFlag && <span style={{ color: AM }}> | Family/personal {Math.round(s.familyShare * 100)}% — over 20% flag</span>}
-            </div>
+          <Card title={`Why — ${s.fallOvers} drop-off${s.fallOvers === 1 ? '' : 's'}, in their own words`} style={{ display: 'flex', flexDirection: 'column' }}>
+            {s.dropOffs.length ? (
+              <ol style={{ listStyle: 'none', margin: 0, padding: '0 4px 0 0', maxHeight: 360, overflowY: 'auto', flex: 1 }}>
+                {s.dropOffs.map(d => (
+                  <li key={d.placementId} style={{ display: 'grid', gridTemplateColumns: '84px minmax(0, 1fr)', gap: 14, padding: '12px 0', borderBottom: `1px solid ${COLORS.borderSubtle}` }}>
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: d.stage === 'pre' ? RD : '#ff8a65' }}>{d.stage === 'pre' ? 'Pre-start' : `Week ${d.week}`}</div>
+                      <div style={{ fontSize: 12, color: COLORS.textMuted, marginTop: 2 }}>{d.date ? shortDate(d.date) : '—'}</div>
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 14, lineHeight: 1.5, color: d.reason ? COLORS.textPrimary : AM, overflowWrap: 'anywhere' }}>{d.reason ?? 'No reason logged'}</div>
+                      <div style={{ fontSize: 12, color: COLORS.textSecondary, marginTop: 4 }}>{d.candidate} · {d.client}{d.role && ` · ${d.role}`} · {d.recruiter.split(' ')[0]}</div>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : <div style={NOTE}>No drop-offs.</div>}
+            {s.familyFlag && <div style={{ ...NOTE, marginTop: 10, color: AM }}>Family/personal {Math.round(s.familyShare * 100)}% of drop-offs — over the 20% flag</div>}
           </Card>
         </Row>
       </Section>
