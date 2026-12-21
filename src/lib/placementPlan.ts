@@ -12,7 +12,7 @@ export interface PlanSettings {
   planFallOverPct: number;       // planned fall-over, %
   planYear: number;              // 1 Jan – 31 Dec
 }
-export const DEFAULT_PLAN_SETTINGS: PlanSettings = { planAnnualPlacements: 170, planFallOverPct: 30, planYear: 2027 };
+export const DEFAULT_PLAN_SETTINGS: PlanSettings = { planAnnualPlacements: 170, planFallOverPct: 40, planYear: 2027 };
 
 /** One Airtable placement's fee, for gross profit per placement. */
 export interface PlacementFee { startDate: string; status: string; cancelled: boolean; feeAud: number; candidate?: string; company?: string }
@@ -93,7 +93,7 @@ export function planYearToDate(placements: RetentionPlacement[], s: PlanSettings
 
 // Self-check against Les's brief (20 Nov 2026): 170 at 30% → 9.9 stick, 16 make at 36.8% live, 15 at 30%, breakeven 7.
 {
-  const s = DEFAULT_PLAN_SETTINGS;
+  const s = { ...DEFAULT_PLAN_SETTINGS, planFallOverPct: 30 }; // the brief's numbers assume 30%
   const costs = { value: 85524, months: [] };
   const gp = { value: 19500, count: 1 };
   const live = placementPlan(s, { fallOver: { rate: 0.368, fell: 14, started: 38 }, gp, costs });
