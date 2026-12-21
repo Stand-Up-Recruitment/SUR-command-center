@@ -307,10 +307,10 @@ export function RecruiterCard() {
             <Line>Breakeven <strong>{fmt1(teamBreakeven)}</strong> · Target <strong>{Math.round(teamTarget)}</strong></Line>
             <Line muted>{projected === null ? 'No working days yet' : projected >= teamTarget ? 'On course for target' : projected >= teamBreakeven ? `Above breakeven, ${Math.round(teamTarget) - projected} short of target` : 'Below breakeven at today’s rate'}</Line>
           </Tile>
-          <Tile label="IN FLIGHT" chip={<Chip tone="grey">NO DATA YET</Chip>}>
-            <Big value="[ ]" color={C.faint} unit="at offer stage" />
-            <Line>What can still land this {period}</Line>
-            <Line muted>Needs offer stage feed from JobAdder</Line>
+          <Tile label="IN FLIGHT" chip={<Chip tone={data.inFlight ? 'blue' : 'grey'}>{data.inFlight ? 'AWAITING SIGNATURE' : 'NONE OUT'}</Chip>}>
+            <Big value={data.inFlight} color={data.inFlight ? C.text : C.faint} unit="contracts out" />
+            <Line>Sent to candidates, not signed yet</Line>
+            <Line muted>Moves to Placements once signed</Line>
           </Tile>
           <Tile label="FALL-THROUGHS" chip={data.placements === 0 ? <Chip tone="grey">NO DATA</Chip> : <Chip tone={fallThroughs ? 'red' : 'green'}>{fallThroughs ? 'REVIEW' : 'ON TRACK'}</Chip>}>
             <Big value={data.placements === 0 ? '—' : fallThroughs} color={data.placements === 0 ? C.faint : fallThroughs ? C.red : C.green} unit={`of ${data.placements} placed`} />

@@ -168,6 +168,9 @@ export async function fetchSalesKPIs(frame: TimeFrame = 'month'): Promise<SalesK
 const PIPELINE_TABLE_ID    = 'tblpHoIL0R3MTQOXF';
 const PLACEMENTS_TABLE_ID  = 'tblvttoRo4DuZAIeW';
 const INSTALMENTS_TABLE_ID = 'tblzsNY9hiQunnopk';
+const CONTRACTS_TABLE_ID   = 'tblKE0el5xyuGGlpD'; // Client-Candidate Contracts
+// A contract sent to the candidate but not signed yet. Once Signed it becomes a placement.
+const isInFlight = (f: { Status?: string }) => f.Status === 'Sent' || f.Status === 'Follow Up';
 
 // A placement is a "fall-through" when it was later terminated (Status='End' with a
 // Cancellation Date) — same predicate the Retention card uses. Attributed to the period
@@ -211,9 +214,10 @@ function rollingRates(pipeline: PipelineFields[], placements: RecruiterPlacement
 export async function fetchRecruiterKPIs(frame: TimeFrame = 'month'): Promise<RecruiterKPIs> {
   const b = timeBoundaries(frame);
 
-  const [allPipeline, allPlacements] = await Promise.all([
+  const [allPipeline, allPlacements, contracts] = await Promise.all([
     fetchAllFromBase<PipelineFields>(CANDIDATES_BASE_ID, PIPELINE_TABLE_ID, {}),
     fetchAllFromBase<RecruiterPlacementFields>(CLIENTS_BASE_ID, PLACEMENTS_TABLE_ID, {}),
+    fetchAllFromBase<{ Status?: string }>(CLIENTS_BASE_ID, CONTRACTS_TABLE_ID, {}, ['Status']),
   ]);
   // Non-recruiters' rows are left out of the team totals and the per-recruiter list.
   const pipeline = allPipeline.filter(f => !isNonRecruiter(f.Name));
@@ -398,6 +402,7 @@ export async function fetchRecruiterKPIs(frame: TimeFrame = 'month'): Promise<Re
     prevPlacements: placementsPrev,
     conversionRate:     clientThis > 0 ? Math.round(placementsThis / clientThis * 100) : 0,
     prevConversionRate: clientPrev > 0 ? Math.round(placementsPrev / clientPrev * 100) : 0,
+    inFlight: contracts.filter(isInFlight).length,
     fallThroughRate,
     prevFallThroughRate,
     activePipeline: pipeline.length,

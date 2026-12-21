@@ -147,6 +147,7 @@ export interface RecruiterKPIs {
   prevPlacements: number;
   conversionRate: number;      // placements ÷ client interviews × 100
   prevConversionRate: number;
+  inFlight: number;            // Client-Candidate Contracts at Sent or Follow Up right now (not signed yet)
   fallThroughRate: number;     // terminations within probation ÷ contracts signed, same period × 100
   prevFallThroughRate: number;
   activePipeline: number;      // total candidates in any stage (snapshot)
