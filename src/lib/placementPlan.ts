@@ -12,7 +12,7 @@ export interface PlanSettings {
   planFallOverPct: number;       // planned fall-over, %
   planYear: number;              // 1 Jan – 31 Dec
 }
-export const DEFAULT_PLAN_SETTINGS: PlanSettings = { planAnnualPlacements: 170, planFallOverPct: 40, planYear: 2027 };
+export const DEFAULT_PLAN_SETTINGS: PlanSettings = { planAnnualPlacements: 170, planFallOverPct: 25, planYear: 2027 };
 
 /** One Airtable placement's fee, for gross profit per placement. */
 export interface PlacementFee { startDate: string; status: string; cancelled: boolean; feeAud: number; candidate?: string; company?: string }
